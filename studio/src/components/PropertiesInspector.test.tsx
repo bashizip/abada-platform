@@ -2,7 +2,7 @@ import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { PropertiesInspector } from './PropertiesInspector';
 import { ToastProvider } from './ToastContext';
-import { byLabel, click, render, type } from '@/test/render';
+import { byLabel, render, type } from '@/test/render';
 import type { AplValidationIssue } from '@/api/apl';
 import type { WorkflowFile, WorkflowNode } from '@/types';
 import { NODE_KINDS, createNode } from '@/features/designer/nodes/nodeCatalog';
@@ -39,11 +39,15 @@ describe('properties inspector', () => {
     expect(container.querySelector('[aria-label="Route for any error"]')).not.toBeNull();
   });
 
-  it('edits agent routes, timeout and fallback models instead of pointing to APL', () => {
+  it('keeps an agent light: routes in the panel, every other setting one click away', () => {
     const container = show(agent);
     expect(container.textContent).not.toContain('edit in APL');
     expect(container.querySelector('[aria-label="Low confidence (on_low_confidence)"]')).not.toBeNull();
-    expect(container.textContent).toContain('Fallback models');
+    expect(container.textContent).toContain('Edit agent');
+    for (const title of ['Output contract', 'Files', 'Retries, errors and timeouts', 'Tools and limits', 'Evidence']) {
+      expect(container.querySelector(`[aria-label="Edit ${title}"]`), title).not.toBeNull();
+    }
+    expect(container.textContent).not.toContain('Fallback models');
     expect(container.textContent).toContain('Repeat limit');
   });
 
@@ -69,15 +73,12 @@ describe('properties inspector', () => {
     expect(container.querySelector('[data-section="work"]')?.textContent).toContain('requires the service topic');
   });
 
-  it('edits the agent evidence override, only ever stricter than the project', () => {
-    const onUpdateNode = vi.fn();
-    const container = show(agent, { onUpdateNode });
-    const evidence = container.querySelector('[data-section="evidence"] button[aria-expanded]')!;
-    click(evidence);
-    type(byLabel<HTMLSelectElement>(container, 'Evidence payloads'), 'none');
-    expect(onUpdateNode).toHaveBeenLastCalledWith(expect.objectContaining({
-      agentConfig: expect.objectContaining({ evidence: { payloads: 'none' } }) }));
-    expect(container.textContent).toContain('the engine applies the stricter of the two');
+  it('shows a section issue in the panel summary', () => {
+    const container = show(agent, { issues: [
+      { code: 'APL', severity: 'ERROR', message: 'output_schema must be an object', path: '/flow/nodes/0/output_schema' },
+    ] });
+    const contract = container.querySelector('[aria-label="Edit Output contract"]')!.closest('li')!;
+    expect(contract.textContent).toContain('output_schema must be an object');
   });
 
   it('edits the process itself when nothing is selected, with its steps and its own issues', () => {
