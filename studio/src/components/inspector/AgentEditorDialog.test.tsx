@@ -32,6 +32,8 @@ const show = (request?: { nodeId: string; seq: number }) => {
 const dialog = () => document.querySelector<HTMLElement>('[role="dialog"][aria-label="Edit agent Draft"]');
 const button = (root: Element, text: string) =>
   [...root.querySelectorAll('button')].find((candidate) => candidate.textContent?.trim() === text)!;
+const tab = (root: Element, title: string) =>
+  click([...root.querySelectorAll('[role="tab"]')].find((candidate) => candidate.textContent?.trim() === title)!);
 const key = (init: KeyboardEventInit) => act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, ...init })); });
 
 afterEach(() => { document.body.innerHTML = ''; });
@@ -42,8 +44,13 @@ describe('agent editor dialog', () => {
     click(button(container, 'Edit agent'));
     const open = dialog()!;
     expect(open).not.toBeNull();
+    // One section at a time: the model tab first.
+    expect(open.querySelectorAll('[data-section]')).toHaveLength(1);
+    expect(open.textContent).not.toContain('Fallback models');
+    tab(open, 'Retries, errors and timeouts');
     expect(open.textContent).toContain('Fallback models');
 
+    tab(open, 'Evidence');
     type(byLabel<HTMLSelectElement>(open, 'Evidence payloads'), 'none');
     expect(onUpdateNode).not.toHaveBeenCalled();
     expect(onUpdateWorkflow).not.toHaveBeenCalled();
@@ -62,6 +69,7 @@ describe('agent editor dialog', () => {
     const { container, onUpdateWorkflow } = show();
     click(container.querySelector('[aria-label="Edit Output contract"]')!);
     const open = dialog()!;
+    expect(open.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toBe('Output contract');
     click(button(open, 'Add the first property'));
     type(byLabel<HTMLInputElement>(open, 'Property name 1'), 'decision');
     type(byLabel<HTMLSelectElement>(open, 'Property type decision'), 'enum');
@@ -79,6 +87,7 @@ describe('agent editor dialog', () => {
   it('asks before discarding changes on Escape', () => {
     const { container, onUpdateWorkflow } = show();
     click(button(container, 'Edit agent'));
+    tab(dialog()!, 'Evidence');
     type(byLabel<HTMLSelectElement>(dialog()!, 'Evidence payloads'), 'none');
     key({ key: 'Escape' });
     expect(dialog()?.textContent).toContain('Close again to discard them');
@@ -91,6 +100,7 @@ describe('agent editor dialog', () => {
     const open = dialog()!;
     expect(open).not.toBeNull();
     expect(open.textContent).toContain('${lead}');
+    tab(open, 'Evidence');
     type(byLabel<HTMLSelectElement>(open, 'Evidence payloads'), 'redacted');
     key({ key: 'Enter', ctrlKey: true });
     expect(onUpdateWorkflow).toHaveBeenCalledTimes(1);

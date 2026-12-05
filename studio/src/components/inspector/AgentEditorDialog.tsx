@@ -7,9 +7,9 @@ import { NodeGlyph } from '@/features/designer/nodes/shapes';
 import { useAplValidation } from '@/hooks/useAplValidation';
 import type { WorkflowFile } from '@/types';
 import { AgentEditorBody } from './AgentEditor';
-import { AGENT_SECTIONS, sectionIssues } from './agentSections';
+import { AGENT_SECTIONS, sectionIssues, type AgentSectionId } from './agentSections';
 import { IssueCount } from './InspectorKit';
-import { SectionScope } from './sectionScope';
+import { ActiveSection, SectionScope } from './sectionScope';
 import { editorPropsFor, mergeNodeFromDraft } from './editorProps';
 
 interface AgentEditorDialogProps {
@@ -26,9 +26,12 @@ interface AgentEditorDialogProps {
 
 const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
+const isSection = (id: string | undefined): id is AgentSectionId =>
+  AGENT_SECTIONS.some((item) => item.id === id);
+
 /**
- * The agent editor with room to work: every section of the agent on one page,
- * an outline with the engine's issues per section, and changes kept in a draft
+ * The agent editor with room to work: one tab per section of the agent, each
+ * tab with the engine's issues for its section, and changes kept in a draft
  * until Apply writes them back as one undo step. The engine validates the
  * draft as it changes, so issues appear before anything is applied.
  */
@@ -37,6 +40,7 @@ export const AgentEditorDialog: React.FC<AgentEditorDialogProps> = ({
 }) => {
   const [draft, setDraft] = useState<WorkflowFile | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [tab, setTab] = useState<AgentSectionId>('model');
   const body = useRef<HTMLDivElement>(null);
   const open = nodeId !== null && workflow !== undefined;
 
@@ -44,6 +48,7 @@ export const AgentEditorDialog: React.FC<AgentEditorDialogProps> = ({
   useEffect(() => {
     setDraft(open ? workflow! : null);
     setConfirmDiscard(false);
+    if (open) setTab(isSection(section) ? section : 'model');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, nodeId]);
 
@@ -54,14 +59,10 @@ export const AgentEditorDialog: React.FC<AgentEditorDialogProps> = ({
   const dirty = !!draft && !!node && (!sameJson(node, original)
     || !sameJson(draft.edges.filter((edge) => edge.source === nodeId), workflow?.edges.filter((edge) => edge.source === nodeId)));
 
-  const scrollTo = (id: string) => {
-    body.current?.querySelector(`[data-section="${id}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const choose = (id: AgentSectionId) => {
+    setTab(id);
+    body.current?.scrollTo({ top: 0 });
   };
-  useEffect(() => {
-    if (!open || !section || !draft) return;
-    const timer = window.setTimeout(() => scrollTo(section), 60);
-    return () => window.clearTimeout(timer);
-  }, [open, section, draft !== null]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const apply = useCallback(() => {
     if (draft && nodeId && dirty) onApply((wf) => mergeNodeFromDraft(wf, draft, nodeId));
@@ -123,25 +124,39 @@ export const AgentEditorDialog: React.FC<AgentEditorDialogProps> = ({
                 </button>
               </header>
 
-              <div className="flex min-h-0 flex-1">
-                <nav aria-label="Agent sections" className="hidden w-56 shrink-0 overflow-y-auto border-r border-hairline bg-mocha-deep p-3 md:block">
-                  <ul className="space-y-0.5">
+              <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+                <nav
+                  className="shrink-0 overflow-x-auto border-b border-hairline bg-mocha-deep p-2 md:w-56 md:overflow-y-auto md:border-b-0 md:border-r md:p-3">
+                  <div role="tablist" aria-orientation="vertical" aria-label="Agent sections" className="flex gap-0.5 md:flex-col"
+                    onKeyDown={(event) => {
+                      const step = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[event.key];
+                      if (!step) return;
+                      event.preventDefault();
+                      const at = AGENT_SECTIONS.findIndex((item) => item.id === tab);
+                      const next = AGENT_SECTIONS[(at + step + AGENT_SECTIONS.length) % AGENT_SECTIONS.length].id;
+                      choose(next);
+                      event.currentTarget.querySelector<HTMLButtonElement>(`[data-tab="${next}"]`)?.focus();
+                    }}>
                     {AGENT_SECTIONS.map((item) => (
-                      <li key={item.id}>
-                        <button type="button" onClick={() => scrollTo(item.id)}
-                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-linen-muted hover:bg-mocha-hover hover:text-linen">
-                          <span className="min-w-0 flex-1 truncate">{item.title}</span>
-                          <IssueCount issues={sectionIssues(issues, item.id)} />
-                        </button>
-                      </li>
+                      <button key={item.id} type="button" role="tab" data-tab={item.id} id={`agent-tab-${item.id}`}
+                        aria-selected={tab === item.id} aria-controls="agent-tab-panel" tabIndex={tab === item.id ? 0 : -1}
+                        onClick={() => choose(item.id)}
+                        className={`flex shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-left text-xs md:w-full ${tab === item.id
+                          ? 'bg-mocha-hover font-medium text-linen' : 'text-linen-muted hover:bg-mocha-hover hover:text-linen'}`}>
+                        <span className="min-w-0 flex-1 truncate">{item.title}</span>
+                        <IssueCount issues={sectionIssues(issues, item.id)} />
+                      </button>
                     ))}
-                  </ul>
+                  </div>
                 </nav>
-                <div ref={body} className="min-h-0 flex-1 overflow-y-auto px-6 py-4">
+                <div ref={body} id="agent-tab-panel" role="tabpanel" aria-labelledby={`agent-tab-${tab}`}
+                  className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
                   <SectionScope.Provider value="agent-dialog">
-                    <div className="mx-auto max-w-3xl space-y-3">
-                      <AgentEditorBody {...props} />
-                    </div>
+                    <ActiveSection.Provider value={tab}>
+                      <div className="mx-auto max-w-3xl space-y-3">
+                        <AgentEditorBody {...props} />
+                      </div>
+                    </ActiveSection.Provider>
                   </SectionScope.Provider>
                 </div>
               </div>
