@@ -4,7 +4,7 @@ import {
   CONFIDENCE_PROPERTY, freshPropertyName, propertiesToSchema, schemaToProperties, withConfidence,
   type SchemaItemType, type SchemaProperty, type SchemaPropertyType,
 } from '@/lib/apl/schemaBuilder';
-import { TEXTAREA } from './fieldStyles';
+import { JsonCodeEditor } from '@/components/json/JsonCodeEditor';
 
 const TYPES: { value: SchemaPropertyType; label: string }[] = [
   { value: 'string', label: 'Text' },
@@ -226,9 +226,8 @@ export const OutputSchemaEditor: React.FC<{
         )
       ) : (
         <div className="space-y-1">
-          <textarea aria-label="Output schema JSON" rows={14} value={text} spellCheck={false}
-            className={`${TEXTAREA} font-mono text-[11px]`} placeholder='{"type": "object"}'
-            onChange={(event) => fromText(event.target.value)} />
+          <JsonCodeEditor label="Output schema JSON" value={text} placeholder='{"type": "object"}'
+            invalid={jsonError !== null} onChange={fromText} />
           {jsonError
             ? <p role="alert" className="text-[10px] text-desert-rose">{jsonError} The last valid schema is kept.</p>
             : !representable && (
