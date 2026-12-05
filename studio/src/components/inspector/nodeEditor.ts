@@ -21,4 +21,6 @@ export interface NodeEditorProps {
   commitWithRoutes: (node: WorkflowNode, dropNext?: boolean) => void;
   /** The node's plain successor (`next`). */
   nextTarget?: string;
+  /** Opens the node's full editor dialog (agents), on a section when one is named. */
+  openFullEditor?: (section?: string) => void;
 }

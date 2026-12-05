@@ -1,5 +1,5 @@
 import React, { useContext, useId, useState } from 'react';
-import { SectionScope } from './sectionScope';
+import { ActiveSection, SectionScope } from './sectionScope';
 import { AnimatePresence, m } from 'motion/react';
 import { ChevronDown } from 'lucide-react';
 import type { AplValidationIssue } from '@/api/apl';
@@ -63,6 +63,7 @@ export const Section: React.FC<{
   children: React.ReactNode;
 }> = ({ id, title, icon, summary, issues = [], defaultOpen = true, actions, children }) => {
   const scope = useContext(SectionScope);
+  const active = useContext(ActiveSection);
   const key = storageKey(scope, id);
   const [open, setOpen] = useState(() => readOpen(key, defaultOpen));
   const bodyId = useId();
@@ -72,6 +73,21 @@ export const Section: React.FC<{
     setOpen(!shown);
     writeOpen(key, !shown);
   };
+  if (active !== null) {
+    // A tab: only the chosen section, always open, titled like a page.
+    if (active !== id) return null;
+    return (
+      <section data-section={id} aria-label={title} className="space-y-3">
+        <div className="flex items-center gap-2">
+          {icon && <span className="shrink-0 text-sand">{icon}</span>}
+          <h3 className="min-w-0 flex-1 truncate text-sm font-semibold text-linen">{title}</h3>
+          {actions}
+        </div>
+        {summary && <p className="text-[11px] leading-relaxed text-sand">{summary}</p>}
+        {children}
+      </section>
+    );
+  }
   return (
     <section className="border-t border-hairline pt-3" data-section={id}>
       <div className="flex items-center gap-2">

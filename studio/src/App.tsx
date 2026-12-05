@@ -83,6 +83,8 @@ export default function App() {
   const viewVariants = useMotionVariants(useMemo(() => viewSwitch(viewDirection), [viewDirection]));
   const [designerMode, setDesignerMode] = useState<DesignerMode>('diagram');
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  // A double click on an agent opens its full editor; `seq` lets the same agent open it again.
+  const [agentEditorRequest, setAgentEditorRequest] = useState<{ nodeId: string; seq: number }>();
   const [isDeploying, setIsDeploying] = useState<boolean>(false);
   const [sidebarTab, setSidebarTab] = useState<'files' | 'palette' | 'instances'>('files');
   const [showProcessDetails, setShowProcessDetails] = useState<boolean>(false);
@@ -766,6 +768,10 @@ export default function App() {
                     layoutPending={displayedWorkflow.layoutPending}
                     selectedNodeId={selectedNodeId}
                     onSelectNode={handleSelectNode}
+                    onOpenNode={(id) => {
+                      if (currentWorkflow.nodes.find((node) => node.id === id)?.type !== 'agent') return;
+                      setAgentEditorRequest((previous) => ({ nodeId: id, seq: (previous?.seq ?? 0) + 1 }));
+                    }}
                     onNodeMove={handleNodeMove}
                     onDeleteNode={handleDeleteNode}
                     onConnectNodes={handleConnectNodes}
@@ -799,7 +805,8 @@ export default function App() {
                   <PropertiesInspector
                     selectedNode={selectedNode}
                     onUpdateNode={handleUpdateNode}
-                    onUpdateWorkflow={(updater) => updateActiveWorkflow(updater, 'process-properties')}
+                    onUpdateWorkflow={(updater, kind) => updateActiveWorkflow(updater, kind ?? 'process-properties')}
+                    openEditorRequest={agentEditorRequest}
                     workflow={currentWorkflow}
                     nodeCount={currentWorkflow.nodes.length}
                     projectId={activeProject?.id}

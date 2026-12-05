@@ -1,9 +1,8 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Check, Copy, Repeat2, Workflow } from 'lucide-react';
 import type { AgentConfig, WorkflowFile, WorkflowNode } from '@/types';
 import { TooltipProvider } from '@/components/ui';
 import type { AplValidationIssue } from '@/api/apl';
-import { isOutcomeRouteEdge, setRoute, syncRouteEdges, type Route } from '@/lib/apl/routes';
 import { analyzeLoops } from '@/lib/apl/loopAnalysis';
 import { issuesAt, nodeRelativePath } from '@/lib/apl/issues';
 import { kindOf, kindSpec } from '@/features/designer/nodes/nodeCatalog';
@@ -13,6 +12,8 @@ import { Field, FieldIssues, Section } from '@/components/inspector/InspectorKit
 import { SectionScope } from '@/components/inspector/sectionScope';
 import { INPUT, TEXTAREA } from '@/components/inspector/fieldStyles';
 import type { NodeEditorProps } from '@/components/inspector/nodeEditor';
+import { editorPropsFor } from '@/components/inspector/editorProps';
+import { AgentEditorDialog } from '@/components/inspector/AgentEditorDialog';
 import { AgentEditor } from '@/components/inspector/AgentEditor';
 import { HumanEditor } from '@/components/inspector/HumanEditor';
 import { DecisionTableEditor } from '@/components/inspector/DecisionTableEditor';
@@ -27,8 +28,13 @@ interface PropertiesInspectorProps {
   nodeCount: number;
   /** Full active workflow: route targets, gateway branches and event-gateway children. */
   workflow?: WorkflowFile;
-  /** Mutates the active workflow (nodes + edges) in one undo step. */
-  onUpdateWorkflow?: (updater: (wf: WorkflowFile) => WorkflowFile) => void;
+  /**
+   * Mutates the active workflow (nodes + edges) in one undo step; `kind` names
+   * the edit for undo grouping (edits of one kind in quick succession merge).
+   */
+  onUpdateWorkflow?: (updater: (wf: WorkflowFile) => WorkflowFile, kind?: string) => void;
+  /** Opens the full editor of this node (a double click on the canvas); a new `seq` opens it again. */
+  openEditorRequest?: { nodeId: string; seq: number };
   /** Owning project — enables the human-node form picker and agent tools. */
   projectId?: string;
   /** Engine validation issues about the selected node, or about the process when none is selected. */
@@ -90,7 +96,15 @@ export const PropertiesInspector: React.FC<PropertiesInspectorProps> = ({
   onUpdateWorkflow,
   projectId,
   issues = [],
+  openEditorRequest,
 }) => {
+  const [dialog, setDialog] = useState<{ nodeId: string; section?: string } | null>(null);
+  useEffect(() => {
+    if (openEditorRequest) setDialog({ nodeId: openEditorRequest.nodeId });
+  }, [openEditorRequest?.seq]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The dialog belongs to the selected agent; selecting another node closes it.
+  const dialogNodeId = dialog && selectedNode?.id === dialog.nodeId && selectedNode.type === 'agent' ? dialog.nodeId : null;
+
   if (!selectedNode) {
     return (
       <aside className="z-10 flex h-full w-full min-w-0 flex-col overflow-y-auto border-l border-hairline bg-mocha"
@@ -119,7 +133,6 @@ export const PropertiesInspector: React.FC<PropertiesInspectorProps> = ({
   const spec = kindSpec(kind);
   const Editor = EDITORS[kind];
   const nodes = workflow?.nodes ?? [];
-  const nextTarget = workflow?.edges.find((edge) => edge.source === selectedNode.id && !isOutcomeRouteEdge(edge))?.target;
   const loopProblem = workflow ? analyzeLoops(workflow).targets.get(selectedNode.id) : undefined;
   const loopable = kind !== 'start' && kind !== 'end';
   // Issues the engine did not pin to a field are listed at the top; the rest show next to their field.
@@ -127,22 +140,11 @@ export const PropertiesInspector: React.FC<PropertiesInspectorProps> = ({
   const placed = issues.length - general.length;
 
   const editorProps: NodeEditorProps = {
-    node: selectedNode,
-    nodes,
-    workflow,
-    projectId,
-    issues,
-    update: onUpdateNode,
-    updateWorkflow: onUpdateWorkflow,
-    routeTo: (route: Route, target: string | null) =>
-      onUpdateWorkflow?.((wf) => setRoute(wf, selectedNode.id, route, target)),
-    commitWithRoutes: (updated, dropNext = false) => onUpdateWorkflow?.((wf) => syncRouteEdges({
-      ...wf,
-      nodes: wf.nodes.map((node) => (node.id === updated.id ? updated : node)),
-      // A review with outcomes, or an agent with routes, has no `next`: its exits are the outcomes or routes.
-      edges: dropNext ? wf.edges.filter((edge) => edge.source !== updated.id || isOutcomeRouteEdge(edge)) : wf.edges,
-    })),
-    nextTarget,
+    ...editorPropsFor({ node: selectedNode, workflow, projectId, issues, update: onUpdateNode, updateWorkflow: onUpdateWorkflow }),
+    // The dialog needs the whole process (its draft) and a way to write it back.
+    openFullEditor: workflow && onUpdateWorkflow
+      ? (section?: string) => setDialog({ nodeId: selectedNode.id, section })
+      : undefined,
   };
 
   return (
@@ -201,6 +203,9 @@ export const PropertiesInspector: React.FC<PropertiesInspectorProps> = ({
           </div>
         </SectionScope.Provider>
       </aside>
+      <AgentEditorDialog nodeId={dialogNodeId} section={dialog?.section} workflow={workflow} projectId={projectId}
+        onClose={() => setDialog(null)}
+        onApply={(updater) => onUpdateWorkflow?.(updater, `agent-dialog:${selectedNode.id}:${Date.now()}`)} />
     </TooltipProvider>
   );
 };
