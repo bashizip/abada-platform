@@ -258,6 +258,15 @@ export interface DefinitionVersionDTO {
   comment: string | null;
   runningInstances: number;
   current: boolean;
+  /** The Git source the version was deployed from (G2); absent when it was deployed without one. */
+  source?: DeploymentSourceDTO | null;
+}
+
+/** Repository, ref and commit SHA given at deployment, typically by CI. Abada never checks them against Git. */
+export interface DeploymentSourceDTO {
+  repository: string | null;
+  ref: string | null;
+  commit: string;
 }
 
 export interface VersionDiffDTO {
