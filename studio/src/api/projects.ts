@@ -45,8 +45,11 @@ export interface ProjectDocument {
   fileName?: string | null;
 }
 
-/** TOOL_SERVER: an MCP tool server document (YAML), validated by the engine on every save. */
-export type ResourceKind = 'FORM' | 'RESOURCE' | 'TOOL_SERVER';
+/**
+ * TOOL_SERVER: an MCP tool server document (YAML), validated by the engine on every save.
+ * ENTITY_TYPE: a Business Entity type (`*.entity.yaml`, ADR-004), validated by the engine on every save.
+ */
+export type ResourceKind = 'FORM' | 'RESOURCE' | 'TOOL_SERVER' | 'ENTITY_TYPE';
 
 export interface ProjectFolder {
   id: string;

@@ -4,6 +4,8 @@ import com.abada.engine.api.ApiErrorCode;
 import com.abada.engine.api.ApiException;
 import com.abada.engine.dto.ProjectResourceDTO;
 import com.abada.engine.dto.ProjectTreeNodeDTO;
+import com.abada.engine.entity.EntityTypeDocument;
+import com.abada.engine.entity.EntityTypeService;
 import com.abada.engine.insight.InsightProposalService.InsightConflictException;
 import com.abada.engine.persistence.entity.ProjectFolderEntity;
 import com.abada.engine.persistence.entity.ProjectMemberEntity.Role;
@@ -53,11 +55,13 @@ public class ProjectTreeService {
     private final ProjectProcessDocumentRepository documents;
     private final ProjectAccessService access;
     private final ToolRegistryService toolRegistry;
+    private final EntityTypeService entityTypes;
 
     public ProjectTreeService(ProjectFolderRepository folders, ProjectResourceRepository resources,
             ProjectProcessDocumentRepository documents, ProjectAccessService access,
-            ToolRegistryService toolRegistry) {
+            ToolRegistryService toolRegistry, EntityTypeService entityTypes) {
         this.toolRegistry = toolRegistry;
+        this.entityTypes = entityTypes;
         this.folders = folders;
         this.resources = resources;
         this.documents = documents;
@@ -216,6 +220,7 @@ public class ProjectTreeService {
             throw duplicateResource(folder);
         }
         if (kind == ProjectResourceEntity.Kind.TOOL_SERVER) checkToolServer(projectId, null, content);
+        if (kind == ProjectResourceEntity.Kind.ENTITY_TYPE) checkEntityType(projectId, null, content);
         Instant now = Instant.now();
         ProjectResourceEntity resource = new ProjectResourceEntity();
         resource.setProjectId(projectId);
@@ -245,6 +250,9 @@ public class ProjectTreeService {
         if (resource.getEntityVersion() != expectedRevision) throw conflict();
         if (resource.getKind() == ProjectResourceEntity.Kind.TOOL_SERVER) {
             checkToolServer(projectId, resourceId, content);
+        }
+        if (resource.getKind() == ProjectResourceEntity.Kind.ENTITY_TYPE) {
+            checkEntityType(projectId, resourceId, content);
         }
         resource.setContentType(contentType == null ? "" : contentType.strip());
         resource.setSizeBytes(content.length);
@@ -299,6 +307,16 @@ public class ProjectTreeService {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.INVALID_REQUEST, exception.getMessage(),
                     Map.of("issues", exception.issues().stream()
                             .map(issue -> Map.of("path", issue.path(), "message", issue.message())).toList()));
+        }
+    }
+
+    /** An Entity Type is checked on every save, so only valid types with a project-unique key are stored. */
+    private void checkEntityType(String projectId, String resourceId, byte[] content) {
+        try {
+            entityTypes.validateForSave(projectId, resourceId, content);
+        } catch (EntityTypeDocument.InvalidEntityTypeException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.INVALID_REQUEST, exception.getMessage(),
+                    Map.of("issues", EntityTypeService.details(exception)));
         }
     }
 
