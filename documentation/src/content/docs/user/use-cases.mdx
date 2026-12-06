@@ -6,7 +6,7 @@ description: Five runnable processes — a reviewed complaint reply, lead triage
 import { Aside, Badge, LinkCard } from '@astrojs/starlight/components';
 
 Each use case below is a complete APL document in
-[`examples/apl/`](https://github.com/bashizip/abada-platform/tree/dev/examples/apl).
+[`examples/apl/`](https://github.com/abadaplatform/abada-platform/tree/dev/examples/apl).
 A test deploys every one of them into a project and starts it on PostgreSQL
 (`ExampleGalleryTest`), so the files on this page always run.
 
@@ -48,7 +48,7 @@ flowchart LR
 - **Bounded.** At most three drafts, and thirty minutes for drafting, before a
   manager takes over.
 
-File: [`complaint-reply.apl.yaml`](https://github.com/bashizip/abada-platform/blob/dev/examples/apl/complaint-reply.apl.yaml) ·
+File: [`complaint-reply.apl.yaml`](https://github.com/abadaplatform/abada-platform/blob/dev/examples/apl/complaint-reply.apl.yaml) ·
 Built step by step in [Tutorial: a reviewed AI reply](/user/first-workflow/).
 
 ## Lead triage
@@ -73,7 +73,7 @@ flowchart LR
 - **People decide.** High-priority leads, and any answer the engine rejects,
   go to a senior sales review with a form.
 
-File: [`lead-triage-demo.apl.yaml`](https://github.com/bashizip/abada-platform/blob/dev/examples/apl/lead-triage-demo.apl.yaml)
+File: [`lead-triage-demo.apl.yaml`](https://github.com/abadaplatform/abada-platform/blob/dev/examples/apl/lead-triage-demo.apl.yaml)
 
 ## KYC onboarding
 
@@ -98,7 +98,7 @@ flowchart LR
   silently. Every application is recorded as `DECISION_TABLE_APPLIED`.
 - **People decide.** A senior credit officer signs off within a 24-hour SLA.
 
-File: [`kyc-onboarding.apl.yaml`](https://github.com/bashizip/abada-platform/blob/dev/examples/apl/kyc-onboarding.apl.yaml) ·
+File: [`kyc-onboarding.apl.yaml`](https://github.com/abadaplatform/abada-platform/blob/dev/examples/apl/kyc-onboarding.apl.yaml) ·
 the canonical example of the APL specification.
 
 ## Refund agent
@@ -129,11 +129,11 @@ flowchart LR
 - **Bounded cost.** Six model calls per attempt and five cents per task, priced
   by the engine.
 
-Files: [`refund-agent.apl.yaml`](https://github.com/bashizip/abada-platform/blob/dev/examples/apl/refund-agent.apl.yaml)
+Files: [`refund-agent.apl.yaml`](https://github.com/abadaplatform/abada-platform/blob/dev/examples/apl/refund-agent.apl.yaml)
 and the tool server
-[`tool-servers/payments.yaml`](https://github.com/bashizip/abada-platform/blob/dev/examples/apl/tool-servers/payments.yaml).
+[`tool-servers/payments.yaml`](https://github.com/abadaplatform/abada-platform/blob/dev/examples/apl/tool-servers/payments.yaml).
 A stub payments server for local runs is in
-[`scripts/dev/m3-demo/`](https://github.com/bashizip/abada-platform/tree/dev/scripts/dev/m3-demo).
+[`scripts/dev/m3-demo/`](https://github.com/abadaplatform/abada-platform/tree/dev/scripts/dev/m3-demo).
 
 <LinkCard title="Tutorial: an agent that acts" href="/user/tutorial-agent-that-acts/" description="Run the refund agent end to end, including the crash, with a screenshot at every step." />
 
@@ -170,9 +170,9 @@ flowchart LR
 - **Lineage.** Both children appear under **Called processes** on the instance
   page, linked to the step that started them.
 
-Files: [`support-triage.apl.yaml`](https://github.com/bashizip/abada-platform/blob/dev/examples/apl/support-triage.apl.yaml),
-[`fraud-check.apl.yaml`](https://github.com/bashizip/abada-platform/blob/dev/examples/apl/fraud-check.apl.yaml) and
-[`refund-payout.apl.yaml`](https://github.com/bashizip/abada-platform/blob/dev/examples/apl/refund-payout.apl.yaml).
+Files: [`support-triage.apl.yaml`](https://github.com/abadaplatform/abada-platform/blob/dev/examples/apl/support-triage.apl.yaml),
+[`fraud-check.apl.yaml`](https://github.com/abadaplatform/abada-platform/blob/dev/examples/apl/fraud-check.apl.yaml) and
+[`refund-payout.apl.yaml`](https://github.com/abadaplatform/abada-platform/blob/dev/examples/apl/refund-payout.apl.yaml).
 
 <Aside type="note" title="Deploy the children first">
   Child versions are pinned when the parent is deployed, so deploy
@@ -223,9 +223,9 @@ flowchart LR
 `ExampleGalleryTest` runs this process too, through the agent, the rules, the
 review and the worker, with the CRM left out.
 
-Files: [`examples/showcase/crm-leads/`](https://github.com/bashizip/abada-platform/tree/dev/examples/showcase/crm-leads),
+Files: [`examples/showcase/crm-leads/`](https://github.com/abadaplatform/abada-platform/tree/dev/examples/showcase/crm-leads),
 starting with its
-[README](https://github.com/bashizip/abada-platform/blob/dev/examples/showcase/crm-leads/README.md).
+[README](https://github.com/abadaplatform/abada-platform/blob/dev/examples/showcase/crm-leads/README.md).
 
 <Aside type="caution" title="A development showcase">
   It needs the development stack and an AI provider for Gemini. It uses a

@@ -15,7 +15,7 @@ candidate; please upgrade to it before reporting.
 **Do not open a public issue for security problems.**
 
 Report privately through GitHub:
-[Report a vulnerability](https://github.com/bashizip/abada-platform/security/advisories/new).
+[Report a vulnerability](https://github.com/abadaplatform/abada-platform/security/advisories/new).
 
 Please include:
 

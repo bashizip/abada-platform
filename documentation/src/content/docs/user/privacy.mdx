@@ -51,9 +51,9 @@ is kept.
 The server accepts only the fields above and refuses anything else, so the
 installer cannot be made to send free text, file paths or names. You can read
 both ends:
-[`install/install.sh`](https://github.com/bashizip/abada-platform/blob/main/install/install.sh)
+[`install/install.sh`](https://github.com/abadaplatform/abada-platform/blob/main/install/install.sh)
 and
-[`install/worker/worker.js`](https://github.com/bashizip/abada-platform/blob/main/install/worker/worker.js).
+[`install/worker/worker.js`](https://github.com/abadaplatform/abada-platform/blob/main/install/worker/worker.js).
 
 ## What the download server records
 
@@ -101,7 +101,7 @@ export DO_NOT_TRACK=1
 With either set the installer prints no notice and sends nothing. The
 installer also sends nothing when `ABADA_RELEASE_BASE_URL` points to a mirror.
 To avoid the download log as well, download the release archive from the
-[GitHub release](https://github.com/bashizip/abada-platform/releases) and run
+[GitHub release](https://github.com/abadaplatform/abada-platform/releases) and run
 `./release/abada-platform up dev` from it, or serve it from your own mirror.
 
 <Aside type="note">

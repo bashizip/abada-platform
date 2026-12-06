@@ -1,11 +1,11 @@
 blank_issues_enabled: true
 contact_links:
   - name: Questions and ideas
-    url: https://github.com/bashizip/abada-platform/discussions
+    url: https://github.com/abadaplatform/abada-platform/discussions
     about: Ask a question, share an idea or show what you built in GitHub Discussions.
   - name: Documentation
     url: https://docs.abadaplatform.com
     about: Concepts, quickstart, tutorials and reference.
   - name: Report a security vulnerability
-    url: https://github.com/bashizip/abada-platform/security/advisories/new
+    url: https://github.com/abadaplatform/abada-platform/security/advisories/new
     about: Please report security problems privately, not as issues.
