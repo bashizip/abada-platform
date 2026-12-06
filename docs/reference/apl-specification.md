@@ -1249,7 +1249,7 @@ directly as APL; neither path requires an XML round-trip.
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /api/v1/apl/schema` | The APL v1 JSON Schema this engine accepts, with `$defs.agentModel.enum` set to the configured `abada.agent.allowed-models` and an `x-abada-runtime` block (`scriptsEnabled`, `schemaViolations`, `maxSourceBytes`, `allowedAgentModels`). Supports `ETag` / `If-None-Match`. Studio's types are generated from the same file (`npm run generate:apl-types`). |
-| `POST /api/v1/apl/validate` | Body `{ "source": "<yaml>" }`. Runs the deployment pipeline (schema → `AplParser` → CEL and execution policy → variable check) without persisting anything and returns `{ valid, processKey, issues[] }`. Each issue has `code`, `severity`, `message`, `path` (JSON Pointer such as `/flow/nodes/3/temperature`), `elementId` and `suggestedResolution`. |
+| `POST /api/v1/apl/validate` | Body `{ "source": "<yaml>" }`. Runs the deployment pipeline (schema → `AplParser` → CEL and execution policy → variable check) without persisting anything and returns `{ valid, processKey, issues[], kind, entityTypeKey }` (`kind` is `PROCESS`; a source declaring `kind: EntityType` is validated as an Entity Type, see [`entity-types.md`](entity-types.md)). Each issue has `code`, `severity`, `message`, `path` (JSON Pointer such as `/flow/nodes/3/temperature`), `elementId` and `suggestedResolution`. |
 
 Every error in every node is reported, not only the first one. A document is
 `valid` when it has no `ERROR` issue; warnings never block validation or

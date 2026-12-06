@@ -102,6 +102,10 @@ It returns `200` with `valid`, `processKey` (when the document compiles) and
 `suggestedResolution`) for any well-formed request, including invalid APL;
 a missing `source` is `400 INVALID_REQUEST`. Sources over 10 MiB are reported
 as an `ERROR` issue.
+Optional `projectId` and `resourceId` scope the check to a project. A source
+declaring `kind: EntityType` is validated as a Business Entity type instead;
+the response then has `kind: ENTITY_TYPE` and `entityTypeKey` (otherwise
+`kind: PROCESS`). See [`entity-types.md`](entity-types.md).
 
 Both endpoints require an authenticated user and no Abada role. Deployment
 responses carry the same warnings: `compatibilityReport.issues` from
