@@ -90,6 +90,11 @@ metadata:                 # required — authoring metadata
       required: <bool>    #   optional — default false (documentation; not checked on the start payload yet)
       description: <string>
       sensitive: <bool>   #   optional — default false; masked in redacted agent evidence
+  entity:                 # optional — Business Entity this process creates (ADR-004)
+    type: <typeKey>       #   required — an Entity Type of the project
+    mode: create          #   optional — create (default); read and change come later
+    seal_on: end          #   optional — end (default): sealed when the instance completes
+    mapping:              #   required — entity field to expression, e.g. full_name: ${applicant.name}
 flow:                     # required — the executable graph
   entry: <nodeId>         # required — id of the start node
   nodes: [ <APLNode>, ... ]  # required — at least one node
@@ -101,6 +106,12 @@ node. Declarations are checked statically (§6.1); the engine does **not** yet
 enforce them on the start payload. A declaration with `sensitive: true` is
 masked in redacted agent and decision-input evidence (§3.2.2, §4.5): fields with that name and the
 variable's value wherever it appears.
+
+`metadata.entity` makes the process create a Business Entity: when an
+instance completes, the engine seals version 1 of an entity of that type from
+the mapped fields only, hashed, chained and signed, in the same transaction.
+The deployment checks the mapping against the project's Entity Type and pins
+that type's version. See [`business-entities.md`](business-entities.md).
 
 - `version` is currently `abada.io/v1`. It is the APL language version, not a
   process semantic version.
@@ -1249,7 +1260,7 @@ directly as APL; neither path requires an XML round-trip.
 | Endpoint | Purpose |
 | --- | --- |
 | `GET /api/v1/apl/schema` | The APL v1 JSON Schema this engine accepts, with `$defs.agentModel.enum` set to the configured `abada.agent.allowed-models` and an `x-abada-runtime` block (`scriptsEnabled`, `schemaViolations`, `maxSourceBytes`, `allowedAgentModels`). Supports `ETag` / `If-None-Match`. Studio's types are generated from the same file (`npm run generate:apl-types`). |
-| `POST /api/v1/apl/validate` | Body `{ "source": "<yaml>" }`. Runs the deployment pipeline (schema → `AplParser` → CEL and execution policy → variable check) without persisting anything and returns `{ valid, processKey, issues[] }`. Each issue has `code`, `severity`, `message`, `path` (JSON Pointer such as `/flow/nodes/3/temperature`), `elementId` and `suggestedResolution`. |
+| `POST /api/v1/apl/validate` | Body `{ "source": "<yaml>" }`. Runs the deployment pipeline (schema → `AplParser` → CEL and execution policy → variable check) without persisting anything and returns `{ valid, processKey, issues[], kind, entityTypeKey }` (`kind` is `PROCESS`; a source declaring `kind: EntityType` is validated as an Entity Type, see [`entity-types.md`](entity-types.md)). Each issue has `code`, `severity`, `message`, `path` (JSON Pointer such as `/flow/nodes/3/temperature`), `elementId` and `suggestedResolution`. |
 
 Every error in every node is reported, not only the first one. A document is
 `valid` when it has no `ERROR` issue; warnings never block validation or

@@ -86,7 +86,9 @@ flow:
       result_variable: customer
 ```
 
-## Tables (from `V45`)
+## Tables (B2, from `V46`)
+
+`V45` (B1) only adds `ENTITY_TYPE` to the allowed project resource kinds.
 
 | Table | Role | Key columns |
 | --- | --- | --- |
@@ -115,6 +117,37 @@ API v1, additive: `GET /v1/entities?type=&key=`,
 | B3 Attach | `entity` on instance start; `entity-attach` node in `read` mode pinned to a version; `entity_links`; E15 replay reads the same version | A complaint process loads the KYC file by key and the view shows which version it read |
 | B4 Change requests | `change.processes` list with allowed fields and per-process approvals; `change` mode; change lock and optimistic `base_version` check; JSON Patch with reason; diff in the human task; four-eyes; agent-proposed patch; commit by engine command; a process not in the list, or a patch touching a field outside its list, is rejected | An agent proposes `risk_level: high` in `kyc_risk_review`, two people approve, v2 appears with its diff; the requester cannot self-approve; `kyc_address_change` cannot touch `risk_level` |
 | B5 Compliance | Per-entity data keys for `pii` fields; crypto-shredding; retention and legal hold; evidence export (versions, chain, public keys) and offline verifier; RFC 3161 timestamps and external KMS as options | An entity is erased under GDPR, its chain still verifies, and the export verifies offline |
+
+## B1 — Engine side (done)
+
+`ENTITY_TYPE` project resource kind (`V45`), JSON Schema
+`apl/entity-type-v1.schema.json` and the rules it cannot express, checked on
+every save; key unique per project; `POST /v1/apl/validate` validates a source
+with `kind: EntityType`. Reference: [`entity-types.md`](../reference/entity-types.md).
+Still open in B1: the graphical editor below and the G1 export and import.
+
+## B2 — Create and seal, engine side (done)
+
+`metadata.entity` in `create` mode (`ABADA-APL-ENTITY-001`); mapping checked
+at deployment against the project's type, which is pinned in `entity_types`
+(`ABADA-APL-ENTITY-002`, a listed change process not deployed is the warning
+`ABADA-APL-ENTITY-003`); tables in `V46`; sealing in the transaction of the
+completing command, RFC 8785 canonical content, SHA-256 hash chain, Ed25519
+signature, `pii` fields encrypted with a per-entity data key from the start
+(so B5 can shred without changing the hash format); `entity.created` outbox
+event without field values; read, verify and public-key API under
+`/v1/projects/{projectId}/entities`. Reference:
+[`business-entities.md`](../reference/business-entities.md).
+
+Differences from the sketch above, on purpose: the API is project-scoped like
+every other runtime route; the content column is `content_json` (with
+`content_format`), since only `pii` values inside it are encrypted;
+`entity_change_requests` arrives with B4, which is the first task to use it;
+`entity_key_sequences` holds the `${seq:N}` counter.
+
+Still open in B2: the Studio entity view; per-field provenance names the
+mapping expression and the instance, not yet the node and actor that wrote
+each variable (the engine does not track variable writers today).
 
 ## B1 — Graphical Entity Type editor
 

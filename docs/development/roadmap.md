@@ -286,7 +286,7 @@ diff, four-eyes approval and a commit by engine command. Processes can attach
 an entity at start or mid-run, to read a pinned version or to change it.
 
 - [x] B0 Decision: ADR-004, task specifications, roadmap entry
-- [ ] B1 Entity Types: `ENTITY_TYPE` project resource, validation, graphical Studio editor like the Form Designer with the YAML side by side or behind a switch, Git sync export and import
+- [ ] B1 Entity Types: `ENTITY_TYPE` project resource, validation, graphical Studio editor like the Form Designer with the YAML side by side or behind a switch, Git sync export and import (engine side done: resource kind, schema, rules, validation; see [`entity-types.md`](../reference/entity-types.md))
 - [ ] B2 Create and seal: `metadata.entity` with mapping, version 1 sealed in the ending transaction, hash chain, Ed25519 signature, outbox events, read and verify API, Studio entity view
 - [ ] B3 Attach: entity on instance start, `entity-attach` node in `read` mode pinned to a version, lineage links, replay on the same version
 - [ ] B4 Change requests: several change processes per type with allowed fields, change lock, JSON Patch and diff, four-eyes, agent-proposed patches, commit with optimistic check

@@ -294,6 +294,8 @@ public final class AplParser {
 
         List<BpmnValidationIssue> errors = new ArrayList<>();
         errors.addAll(AplVariables.declarationErrors(root));
+        com.abada.engine.core.model.EntityBindingMeta entityBinding =
+                parseEntityBinding(root.path("metadata").path("entity"), errors);
         Map<String, JsonNode> nodesById = new LinkedHashMap<>();
         Map<String, String> pointerById = new LinkedHashMap<>();
         for (int index = 0; index < rawNodes.size(); index++) {
@@ -731,7 +733,8 @@ public final class AplParser {
                 rawSource, null, null).withLoops(loops).withBoundaries(boundaries).withCallProcesses(callProcesses).withForEach(forEachNodes)
                 .withEvidenceOverrides(evidenceOverrides).withAgentRoutes(agentRoutes)
                 .withDelegations(delegations).withReviews(reviews)
-                .withSensitiveVariables(AplVariables.sensitiveNames(root));
+                .withSensitiveVariables(AplVariables.sensitiveNames(root))
+                .withEntityBinding(entityBinding);
         if (enforceDeploymentPolicy) {
             // Every cycle must be bounded. Checked on deployment only, like the
             // execution policy, so reloading stored definitions never changes.
@@ -819,6 +822,80 @@ public final class AplParser {
             days = raw.asInt();
         }
         return new ParsedProcessDefinition.EvidenceOverride(payloads, days);
+    }
+
+    /** {@code metadata.entity} problems that do not depend on the project (ADR-004, B2). */
+    public static final String ENTITY_CODE = "ABADA-APL-ENTITY-001";
+    private static final java.util.regex.Pattern ENTITY_FIELD = java.util.regex.Pattern.compile("[a-z][a-z0-9_]{0,63}");
+
+    /**
+     * {@code metadata.entity}: {@code type} (an Entity Type key of the project),
+     * {@code mode} ({@code create}; {@code read} and {@code change} arrive with
+     * B3 and B4), {@code seal_on} ({@code end}) and {@code mapping} (entity
+     * field to expression). Checks against the type itself happen at deployment.
+     */
+    private static com.abada.engine.core.model.EntityBindingMeta parseEntityBinding(JsonNode node,
+            List<BpmnValidationIssue> errors) {
+        if (node.isMissingNode() || node.isNull()) return null;
+        String at = "/metadata/entity";
+        if (!node.isObject()) {
+            errors.add(entityIssue(at, "metadata.entity must be a mapping with type, mode and mapping"));
+            return null;
+        }
+        int before = errors.size();
+        String type = node.path("type").asText("");
+        if (!PROCESS_KEY.matcher(type).matches()) {
+            errors.add(entityIssue(at + "/type", "metadata.entity.type must name an Entity Type key of this project"));
+        }
+        String modeName = node.path("mode").asText("create");
+        com.abada.engine.core.model.EntityBindingMeta.Mode mode = null;
+        switch (modeName) {
+            case "create" -> mode = com.abada.engine.core.model.EntityBindingMeta.Mode.CREATE;
+            case "read", "change" -> errors.add(entityIssue(at + "/mode", "metadata.entity.mode '" + modeName
+                    + "' is not available yet: this version seals new entities only (mode: create)"));
+            default -> errors.add(entityIssue(at + "/mode", "metadata.entity.mode must be create, read or change"));
+        }
+        String sealOn = node.path("seal_on").asText("end");
+        if (!"end".equals(sealOn)) {
+            errors.add(entityIssue(at + "/seal_on", "metadata.entity.seal_on must be 'end': the entity is sealed"
+                    + " when the instance completes"));
+        }
+        Map<String, String> mapping = new LinkedHashMap<>();
+        JsonNode rawMapping = node.path("mapping");
+        if (!rawMapping.isObject() || rawMapping.isEmpty()) {
+            errors.add(entityIssue(at + "/mapping", "metadata.entity.mapping must map at least one entity field"
+                    + " to an expression"));
+        } else {
+            for (var entry : rawMapping.properties()) {
+                String field = entry.getKey();
+                String pointer = at + "/mapping/" + field;
+                if (!ENTITY_FIELD.matcher(field).matches()) {
+                    errors.add(entityIssue(pointer, "'" + field + "' is not an entity field name"));
+                    continue;
+                }
+                if (!entry.getValue().isTextual() || entry.getValue().asText().isBlank()) {
+                    errors.add(entityIssue(pointer, "field '" + field + "' must map to an expression such as ${applicant.name}"));
+                    continue;
+                }
+                String expression = entry.getValue().asText();
+                try {
+                    com.abada.engine.expression.WorkflowExpressions.compile(expression);
+                } catch (com.abada.engine.expression.ExpressionCompileException exception) {
+                    errors.add(entityIssue(pointer, "field '" + field + "' is not a valid expression: "
+                            + exception.getMessage()));
+                    continue;
+                }
+                mapping.put(field, expression);
+            }
+        }
+        if (errors.size() > before) return null;
+        return new com.abada.engine.core.model.EntityBindingMeta(type, mode,
+                com.abada.engine.core.model.EntityBindingMeta.SealOn.END, mapping);
+    }
+
+    private static BpmnValidationIssue entityIssue(String path, String message) {
+        return new BpmnValidationIssue(ENTITY_CODE, ValidationSeverity.ERROR, message, null, null, LANGUAGE_VERSION,
+                null, null, path);
     }
 
     /** Deepest nesting a call-process node may ask for; the engine's limit may be lower. */

@@ -73,6 +73,10 @@ public class ProcessDefinitionEntity {
     @Column(name = "form_snapshots", columnDefinition = "TEXT")
     private String formSnapshots;
 
+    /** The Business Entity binding and Entity Type version pinned at deployment (JSON, V46); null when none. */
+    @Column(name = "entity_binding", columnDefinition = "TEXT")
+    private String entityBinding;
+
     /** The version this one restores when it was created by a rollback (V35); null otherwise. */
     @Column(name = "rollback_of")
     private Integer rollbackOf;
@@ -91,6 +95,9 @@ public class ProcessDefinitionEntity {
     public void setDeployedBy(String value) { this.deployedBy = value; }
     public String getDeployComment() { return deployComment; }
     public void setDeployComment(String value) { this.deployComment = value; }
+
+    public String getEntityBinding() { return entityBinding; }
+    public void setEntityBinding(String value) { this.entityBinding = value; }
 
     public String getFormSnapshots() { return formSnapshots; }
     public void setFormSnapshots(String value) { this.formSnapshots = value; }

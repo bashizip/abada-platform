@@ -20,8 +20,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class AplContractController {
     public static final MediaType SCHEMA_JSON = MediaType.parseMediaType("application/schema+json");
 
-    /** {@code projectId} (optional) also resolves tool references against that project's tool servers. */
-    public record AplValidationRequest(String source, String projectId) {}
+    /**
+     * {@code projectId} (optional) also resolves tool references against that project's tool servers,
+     * and for an Entity Type checks its key is free in the project. {@code resourceId} (optional) names
+     * the Entity Type resource being edited, whose own key is not a clash.
+     */
+    public record AplValidationRequest(String source, String projectId, String resourceId) {}
     public record AplValidationIssue(String code, String severity, String message, String path,
                                      String elementId, String suggestedResolution) {
         static AplValidationIssue from(BpmnValidationIssue issue) {
@@ -29,7 +33,12 @@ public class AplContractController {
                     issue.elementId(), issue.suggestedResolution());
         }
     }
-    public record AplValidationResponse(boolean valid, String processKey, List<AplValidationIssue> issues) {}
+    /**
+     * {@code kind} is PROCESS or ENTITY_TYPE (a source with {@code kind: EntityType}); {@code processKey}
+     * is set for a valid process, {@code entityTypeKey} for an Entity Type that parsed.
+     */
+    public record AplValidationResponse(boolean valid, String processKey, List<AplValidationIssue> issues,
+                                        String kind, String entityTypeKey) {}
 
     private final AplContractService contract;
 
@@ -54,8 +63,9 @@ public class AplContractController {
         if (request == null || request.source() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.INVALID_REQUEST, "source is required");
         }
-        var result = contract.validate(request.source(), request.projectId());
+        var result = contract.validate(request.source(), request.projectId(), request.resourceId());
         return new AplValidationResponse(result.valid(), result.processKey(),
-                result.issues().stream().map(AplValidationIssue::from).toList());
+                result.issues().stream().map(AplValidationIssue::from).toList(), result.kind().name(),
+                result.entityTypeKey());
     }
 }

@@ -80,6 +80,8 @@ public class AbadaEngine {
     private final com.abada.engine.persistence.repository.AgentStepRepository agentSteps;
     private final com.abada.engine.core.delegation.CallTargetService callTargets;
     private final com.abada.engine.forms.FormSnapshotService formSnapshots;
+    private final com.abada.engine.entity.EntityBindingService entityBindings;
+    private final com.abada.engine.entity.EntitySealService entitySeals;
     private final com.abada.engine.files.ProcessFileService processFiles;
     private final com.abada.engine.core.replay.StartInputService startInputs;
     private final com.abada.engine.core.agent.DecisionInputEvidenceRecorder decisionInputs;
@@ -136,8 +138,12 @@ public class AbadaEngine {
             @Value("${abada.for-each.max-items:100}") int maxForEachItems,
             @Value("${abada.for-each.max-parallel:20}") int maxForEachParallel,
             com.abada.engine.forms.FormSnapshotService formSnapshots,
-            com.abada.engine.files.ProcessFileService processFiles) {
+            com.abada.engine.files.ProcessFileService processFiles,
+            com.abada.engine.entity.EntityBindingService entityBindings,
+            com.abada.engine.entity.EntitySealService entitySeals) {
         this.formSnapshots = formSnapshots;
+        this.entityBindings = entityBindings;
+        this.entitySeals = entitySeals;
         this.processFiles = processFiles;
         this.forEachItems = forEachItems;
         this.maxForEachItems = maxForEachItems;
@@ -264,8 +270,25 @@ public class AbadaEngine {
                 issues.addAll(parseResult.report().issues());
                 throw new com.abada.engine.bpmn.compatibility.BpmnValidationException(issues);
             }
+            // A process that creates Business Entities pins its Entity Type version now (ADR-004, B2).
+            com.abada.engine.entity.EntityBindingService.Resolution entity = entityBindings.resolve(projectId,
+                    definition, source, IdentityContext.get().map(Identity::username).orElse(null));
+            if (!entity.ok()) {
+                List<com.abada.engine.bpmn.compatibility.BpmnValidationIssue> issues = new ArrayList<>(entity.errors());
+                issues.addAll(parseResult.report().issues());
+                throw new com.abada.engine.bpmn.compatibility.BpmnValidationException(issues);
+            }
+            if (!entity.warnings().isEmpty()) {
+                List<com.abada.engine.bpmn.compatibility.BpmnValidationIssue> issues =
+                        new ArrayList<>(parseResult.report().issues());
+                issues.addAll(entity.warnings());
+                parseResult = new BpmnParseResult(definition, new com.abada.engine.bpmn.compatibility.CompatibilityReport(
+                        parseResult.report().detectedProfiles(), parseResult.report().mappings(), issues),
+                        parseResult.activeProfiles(), parseResult.detectedNamespaces());
+            }
             ProcessDefinitionEntity persisted = saveProcessDefinition(parseResult, schema, projectId, toolBindings,
-                    callTargets.toJson(calls.targets()), formSnapshots.toJson(forms.snapshots()));
+                    callTargets.toJson(calls.targets()), formSnapshots.toJson(forms.snapshots()),
+                    entityBindings.toJson(entity.binding()));
             historyService.record("PROCESS_DEFINITION_DEPLOYED", null, definition.getId(), null,
                     Map.of("deploymentId", persisted.getDeploymentId(), "version", persisted.getVersion(),
                             "projectId", projectId));
@@ -2323,6 +2346,10 @@ public class AbadaEngine {
     }
 
     private void persistRuntimeState(ProcessInstance instance, ProcessInstanceEntity entity) {
+        // A process in create mode seals its Business Entity in the command that completes it (ADR-004, B2).
+        if (instance.getDefinition().getEntityBinding() != null && entitySeals.due(instance)) {
+            entitySeals.seal(instance);
+        }
         ProcessInstanceEntity saved = persistenceService.saveOrUpdateProcessInstance(entity);
         instance.setEntityVersion(saved.getEntityVersion());
         scheduleParentResume(instance);
@@ -2576,11 +2603,11 @@ public class AbadaEngine {
 
     private ProcessDefinitionEntity saveProcessDefinition(BpmnParseResult parseResult, DefinitionSchema schema,
             String projectId) {
-        return saveProcessDefinition(parseResult, schema, projectId, null, null, null);
+        return saveProcessDefinition(parseResult, schema, projectId, null, null, null, null);
     }
 
     private ProcessDefinitionEntity saveProcessDefinition(BpmnParseResult parseResult, DefinitionSchema schema,
-            String projectId, String toolBindings, String pinnedCalls, String pinnedForms) {
+            String projectId, String toolBindings, String pinnedCalls, String pinnedForms, String entityBinding) {
         ParsedProcessDefinition definition = parseResult.definition();
         String checksum = sha256(definition.getRawXml());
         ProcessDefinitionEntity latest = persistenceService
@@ -2590,7 +2617,8 @@ public class AbadaEngine {
         if (latest != null && checksum.equals(latest.getChecksum())
                 && java.util.Objects.equals(toolBindings, latest.getToolBindings())
                 && java.util.Objects.equals(pinnedCalls, latest.getCallTargets())
-                && java.util.Objects.equals(pinnedForms, latest.getFormSnapshots())) {
+                && java.util.Objects.equals(pinnedForms, latest.getFormSnapshots())
+                && java.util.Objects.equals(entityBinding, latest.getEntityBinding())) {
             return latest;
         }
         ProcessDefinitionEntity entity = new ProcessDefinitionEntity();
@@ -2609,6 +2637,7 @@ public class AbadaEngine {
         entity.setToolBindings(toolBindings);
         entity.setCallTargets(pinnedCalls);
         entity.setFormSnapshots(pinnedForms);
+        entity.setEntityBinding(entityBinding);
         entity.setDeployedBy(IdentityContext.get().map(Identity::username).orElse(null));
         try {
             entity.setCompatibilityReport(om.writeValueAsString(parseResult.report()));
