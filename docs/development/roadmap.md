@@ -236,6 +236,27 @@ worker SDK stays in `sdk/java` for now.
 - [ ] L6 Java API client: `sdk/java` gains the API client next to its worker client, so every language offers both; passes L1
 - [ ] L7 Release and documentation: each SDK repository publishes its own versions after passing the pinned suite; the engine release gate runs the shipped SDKs against each candidate; a quick-start per language in the user guide; the README, site and claims register list only the SDKs that have shipped
 
+## Track — Business Entities (after M6)
+
+Full specifications: [`business-entities-task-specs.md`](business-entities-task-specs.md).
+Designed and accepted on 2026-12-05 ([ADR-004](../adr/ADR-004-business-entities.md)).
+B1–B3 are planned for 1.3.0 and B4–B5 after it; dates are set when M6 ships.
+Opt-in and additive: a process without an `entity` block behaves exactly as before.
+
+A process produces a **Business Entity**: a durable business file with an
+immutable business key, whose every state is an immutable version, hashed,
+chained and signed. The entity outlives the instance. It changes only through
+a change request run by one of the change processes its type lists, with a
+diff, four-eyes approval and a commit by engine command. Processes can attach
+an entity at start or mid-run, to read a pinned version or to change it.
+
+- [x] B0 Decision: ADR-004, task specifications, roadmap entry
+- [ ] B1 Entity Types: `ENTITY_TYPE` project resource, validation, graphical Studio editor like the Form Designer with the YAML side by side or behind a switch, Git sync export and import
+- [ ] B2 Create and seal: `metadata.entity` with mapping, version 1 sealed in the ending transaction, hash chain, Ed25519 signature, outbox events, read and verify API, Studio entity view
+- [ ] B3 Attach: entity on instance start, `entity-attach` node in `read` mode pinned to a version, lineage links, replay on the same version
+- [ ] B4 Change requests: several change processes per type with allowed fields, change lock, JSON Patch and diff, four-eyes, agent-proposed patches, commit with optimistic check
+- [ ] B5 Compliance: per-entity keys and crypto-shredding for personal data, retention and legal hold, evidence export and offline verifier
+
 ## Parallel track — design partners
 
 | By end of | Goal |
