@@ -22,6 +22,7 @@ public final class AdminAuditActions {
     public static final String PROJECT_UPDATE = "project.update";
     public static final String PROJECT_ARCHIVE = "project.archive";
     public static final String PROJECT_RESTORE = "project.restore";
+    public static final String PROJECT_IMPORT = "project.import";
     public static final String PROJECT_MEMBER_PUT = "project.member.put";
     public static final String PROJECT_MEMBER_REMOVE = "project.member.remove";
     public static final String PROJECT_WORKER_PUT = "project.worker.put";
@@ -82,6 +83,7 @@ public final class AdminAuditActions {
                     TARGET_PROCESS, "key"),
             new Route("POST", "/v1/projects/{projectId}/insight/proposals/{proposalId}/reviews", PROPOSAL_REVIEW,
                     TARGET_PROPOSAL, "proposalId"),
+            new Route("POST", "/v1/projects/{projectId}/import", PROJECT_IMPORT, TARGET_PROJECT, "projectId"),
             new Route("POST", "/v1/projects/{projectId}/documents/{documentId}/deploy", PROCESS_DEPLOY,
                     TARGET_DOCUMENT, "documentId"),
             new Route("POST", "/v1/projects/{projectId}/processes/{key}/versions/{version}/rollback",
@@ -97,9 +99,9 @@ public final class AdminAuditActions {
 
     /** Every action, for the Studio filter. */
     public static final List<String> ALL = List.of(USER_CREATE, USER_UPDATE, USER_GROUP_ASSIGN, USER_GROUP_REVOKE,
-            GROUP_CREATE, PROJECT_CREATE, PROJECT_UPDATE, PROJECT_ARCHIVE, PROJECT_RESTORE, PROJECT_MEMBER_PUT,
-            PROJECT_MEMBER_REMOVE, PROJECT_WORKER_PUT, AI_PROVIDER_SAVE, AI_PROVIDER_DELETE, TOOL_CREDENTIAL_SAVE,
-            TOOL_CREDENTIAL_DELETE, EVIDENCE_POLICY_UPDATE, FILE_POLICY_UPDATE, INSIGHT_POLICY_UPDATE,
+            GROUP_CREATE, PROJECT_CREATE, PROJECT_UPDATE, PROJECT_ARCHIVE, PROJECT_RESTORE, PROJECT_IMPORT,
+            PROJECT_MEMBER_PUT, PROJECT_MEMBER_REMOVE, PROJECT_WORKER_PUT, AI_PROVIDER_SAVE, AI_PROVIDER_DELETE,
+            TOOL_CREDENTIAL_SAVE, TOOL_CREDENTIAL_DELETE, EVIDENCE_POLICY_UPDATE, FILE_POLICY_UPDATE, INSIGHT_POLICY_UPDATE,
             PROCESS_DEPLOY, PROCESS_ROLLBACK, PROPOSAL_REVIEW, PROPOSAL_ADOPT, AUDIT_READ);
 
     private static final AntPathMatcher MATCHER = new AntPathMatcher();

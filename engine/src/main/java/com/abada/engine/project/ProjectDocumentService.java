@@ -222,6 +222,15 @@ public class ProjectDocumentService {
         }
     }
 
+    /**
+     * Validates an APL source exactly as a save would and returns its
+     * {@code metadata.key}, without touching any document. Used by the
+     * project import to check every file before it changes anything.
+     */
+    public String processKeyOf(String aplSource) {
+        return parse(aplSource).getId();
+    }
+
     private com.abada.engine.core.model.ParsedProcessDefinition parse(String source) {
         if (source == null || source.isBlank()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, ApiErrorCode.INVALID_REQUEST,
