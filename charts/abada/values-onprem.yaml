@@ -4,7 +4,7 @@
 # StatefulSet; ingress-nginx with a cert-manager ClusterIssuer. Create the
 # Secrets first (see docs/operations/kubernetes.md), then:
 #
-#   helm install abada oci://ghcr.io/bashizip/charts/abada -n abada \
+#   helm install abada oci://ghcr.io/abadaplatform/charts/abada -n abada \
 #     -f values-onprem.yaml --set host=abada.example.com ...
 
 host: abada.example.com

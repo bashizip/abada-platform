@@ -7,7 +7,7 @@ filesystem, autoscaling and disruption budgets. Status: implemented, not yet
 certified (M7 C1; certification by the C3 gate and C8).
 
 ```bash
-helm install abada oci://ghcr.io/bashizip/charts/abada --version 1.3.0 \
+helm install abada oci://ghcr.io/abadaplatform/charts/abada --version 1.3.0 \
   -n abada -f values-onprem.yaml --set host=abada.example.com ...
 ```
 

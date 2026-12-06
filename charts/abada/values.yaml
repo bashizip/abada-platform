@@ -10,7 +10,7 @@
 
 global:
   # Registry and organisation that hold the release images.
-  imageRegistry: ghcr.io/bashizip
+  imageRegistry: ghcr.io/abadaplatform
   # Image tag for engine, Studio and agent worker. Empty means the chart's
   # appVersion, which equals the release version.
   imageTag: ""

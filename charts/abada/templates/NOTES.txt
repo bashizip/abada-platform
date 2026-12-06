@@ -17,4 +17,4 @@ Check the rollout:
 
 The engine migrates the database schema when it starts (Flyway); start a
 first install or an upgrade with all engine pods on the same version.
-Guide: https://github.com/bashizip/abada-platform/blob/main/docs/operations/kubernetes.md
+Guide: https://github.com/abadaplatform/abada-platform/blob/main/docs/operations/kubernetes.md

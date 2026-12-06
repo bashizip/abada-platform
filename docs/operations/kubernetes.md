@@ -78,7 +78,7 @@ Start from the profile that matches the cluster and override what differs:
 | `values-dev.yaml` | in-cluster PostgreSQL | in-cluster RustFS | ingress-nginx on kind; **never production** |
 
 ```bash
-helm install abada oci://ghcr.io/bashizip/charts/abada --version 1.3.0 \
+helm install abada oci://ghcr.io/abadaplatform/charts/abada --version 1.3.0 \
   -n abada -f values-onprem.yaml \
   --set host=abada.example.com \
   --set database.url='jdbc:postgresql://db.example.internal:5432/abada_engine?sslmode=require' \
@@ -120,7 +120,7 @@ With `networkPolicy.enabled` (the default):
 - **Autoscaling.** The engine HPA scales on CPU; `engine.autoscaling.pendingWork`
   adds a Pods metric served by a metrics adapter (for example
   prometheus-adapter).
-- **Images** come from `global.imageRegistry` (`ghcr.io/bashizip`), tag
+- **Images** come from `global.imageRegistry` (`ghcr.io/abadaplatform`), tag
   `global.imageTag` or the chart's `appVersion`.
 
 ## Validate a change to the chart
