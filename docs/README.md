@@ -26,6 +26,7 @@ High-level design and architectural decisions.
 - [ADR-001: BPMN Dialects and Vendor Compatibility](adr/ADR-001-bpmn-dialects-and-vendor-compatibility.md) - Profile-based handling of Camunda/standard/Abada-native dialects.
 - [ADR-002: Native Decision Tables as the Deterministic Wall](adr/ADR-002-native-decision-tables-deterministic-wall.md) - Deterministic in-transaction decision tables as the counterweight to probabilistic agents.
 - [ADR-003: The Autonomous Workflow Loop](adr/ADR-003-insight-loop-engine-otel-apl.md) - PostgreSQL-authoritative Insight facts, governed APL proposals, and optional OTel diagnostics.
+- [ADR-004: Business Entities](adr/ADR-004-business-entities.md) - Versioned, hashed and signed business files produced by processes, changed only through governed change requests.
 
 ### 🚀 Features
 
