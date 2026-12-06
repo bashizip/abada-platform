@@ -133,6 +133,17 @@ extra_env = {
 p["engine"]["properties"]["extraEnv"] = extra_env
 aw["extraEnv"] = extra_env
 
+# Migration Job and graceful shutdown (M7 C2).
+eng = p["engine"]["properties"]
+eng["migration"]["properties"]["waitTimeoutSeconds"] = {"type": "integer", "minimum": 30}
+eng["migration"]["properties"]["job"]["properties"]["serviceAccountName"] = {
+    "type": "string",
+    "pattern": "^$|^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$",
+}
+for key in ("preStopSleepSeconds", "drainTimeoutSeconds", "requestTimeoutSeconds"):
+    eng["shutdown"]["properties"][key] = {"type": "integer", "minimum": 0}
+eng["terminationGracePeriodSeconds"] = {"type": "integer", "minimum": 10}
+
 # Autoscaling bounds.
 for comp in ("engine", "agentWorker"):
     a = p[comp]["properties"]["autoscaling"]["properties"]

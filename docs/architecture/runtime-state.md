@@ -251,6 +251,22 @@ The PostgreSQL runtime satisfies the 0.11 stable-contract and security gate for
 the documented BPMN subset. Rolling-upgrade certification, benchmark evidence,
 security review and operational runbooks remain 1.0 RC gates; see the roadmap.
 
+## Schema migration ownership
+
+Flyway migrations in `engine/src/main/resources/db/migration/` own the schema
+in every distribution; Hibernate only validates it (`ddl-auto=validate`).
+Who runs them differs (M7 C2):
+
+| Distribution | Who migrates | Engine start |
+| --- | --- | --- |
+| Compose (installer, release bundle) | Each engine on start (`ABADA_MIGRATE_ON_START=true`, the default); Flyway's lock serialises concurrent starts | Migrates, then validates |
+| Helm chart | A Job with the engine image and `ABADA_MODE=migrate`, a `pre-install,pre-upgrade` hook (an ordinary resource with the chart's development PostgreSQL): it configures only the data source and Flyway, migrates and exits | `ABADA_MIGRATE_ON_START=false`: waits, unready, while a migration is pending (`abada.migration.wait-timeout`), then validates; never migrates |
+
+Both paths apply the same migrations with the same `spring.flyway.*`
+settings. A rolling upgrade therefore runs old pods against the new schema
+for a while, which the existing rule already requires: a released migration
+is additive and never edited.
+
 ## Concurrency policy
 
 - Use pessimistic row locking for a singular transition with a natural owner,

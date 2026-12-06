@@ -164,6 +164,40 @@ engine:
     enabled: true
   topologySpread:
     enabled: true
+  # Schema migrations (M7 C2). With the Job on, Flyway runs once per install
+  # or upgrade with the engine image (ABADA_MODE=migrate), as a pre-install /
+  # pre-upgrade hook, before any new engine pod rolls out; engine pods start
+  # with migration off and wait, unready, until no migration is pending. Off:
+  # each engine pod migrates on start, as the Compose stack does.
+  migration:
+    job:
+      enabled: true
+      backoffLimit: 2
+      activeDeadlineSeconds: 900
+      # Kept this long after it finished, for its logs.
+      ttlSecondsAfterFinished: 86400
+      # The Job runs before the chart's ServiceAccounts exist; empty means the
+      # namespace's default ServiceAccount, with no token mounted.
+      serviceAccountName: ""
+      resources:
+        requests:
+          cpu: 250m
+          memory: 384Mi
+        limits:
+          cpu: "1"
+          memory: 768Mi
+    # How long an engine pod waits for the migration before it fails. The
+    # startup probe allows this plus five minutes for the start itself.
+    waitTimeoutSeconds: 600
+  # Graceful shutdown (M7 C2). On termination the pod first pauses (preStop) so
+  # the endpoints stop routing to it, then stops acquiring background work,
+  # lets running work finish and releases its leases (jobs, outbox) so another
+  # pod takes them at once, then drains in-flight requests.
+  # terminationGracePeriodSeconds must cover the three.
+  shutdown:
+    preStopSleepSeconds: 5
+    drainTimeoutSeconds: 25
+    requestTimeoutSeconds: 20
   terminationGracePeriodSeconds: 60
   podAnnotations: {}
   nodeSelector: {}

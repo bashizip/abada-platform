@@ -1,0 +1,14 @@
+# Kubernetes profile (M7 C2), added to "prod" by the Helm chart
+# (SPRING_PROFILES_ACTIVE=prod,kubernetes).
+#
+# - Logs go to stdout only (JSON); no log file is written, so the pod runs with a
+#   read-only root filesystem and only an emptyDir for /tmp (see logback-spring.xml).
+# - The web server drains in-flight requests on SIGTERM, within one shutdown phase;
+#   background work drains before it (abada.shutdown.drain-timeout, WorkDrain).
+#   terminationGracePeriodSeconds must cover the preStop pause, the drain and this.
+server:
+  shutdown: graceful
+
+spring:
+  lifecycle:
+    timeout-per-shutdown-phase: ${ABADA_SHUTDOWN_PHASE_TIMEOUT:20s}

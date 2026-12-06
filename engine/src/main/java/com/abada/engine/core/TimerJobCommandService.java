@@ -40,6 +40,12 @@ public class TimerJobCommandService {
         return repository.saveAll(jobs);
     }
 
+    /** Releases the jobs {@code leaseOwner} still holds; see {@link JobRepository#releaseLeases}. */
+    @org.springframework.transaction.annotation.Transactional
+    public int releaseLeases(String leaseOwner) {
+        return repository.releaseLeases(leaseOwner, JobEntity.Status.LEASED, JobEntity.Status.AVAILABLE);
+    }
+
     /**
      * Leases one job by id if it is still available, e.g. a CHILD_DONE job run
      * right after the child's command committed. False when another runner

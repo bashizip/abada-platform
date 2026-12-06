@@ -1,5 +1,6 @@
 package com.abada.engine.insight;
 
+import com.abada.engine.lifecycle.WorkDrain;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -19,13 +20,20 @@ public class InsightScheduler {
 
     private final InsightWorker worker;
 
-    public InsightScheduler(InsightWorker worker) {
+    private final WorkDrain drain;
+
+    public InsightScheduler(InsightWorker worker, WorkDrain drain) {
         this.worker = worker;
+        this.drain = drain;
     }
 
     @Scheduled(fixedDelayString = "${abada.insight.interval-ms:600000}",
             initialDelayString = "${abada.insight.initial-delay-ms:15000}")
     public void runCycle() {
+        drain.run(this::runCycleNow);
+    }
+
+    private void runCycleNow() {
         try {
             InsightWorker.RunOutcome outcome = worker.runCycle();
             if (outcome != InsightWorker.RunOutcome.SKIPPED_NO_LEASE

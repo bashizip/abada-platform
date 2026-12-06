@@ -50,6 +50,16 @@ management:
         enabled: false
 
 abada:
+  # Schema migrations (M7 C2). By default the engine applies them on start (Compose).
+  # The Helm chart sets on-start false and runs them once per upgrade in a Job
+  # (ABADA_MODE=migrate); the engine then waits, unready, until none is pending.
+  migration:
+    on-start: ${ABADA_MIGRATE_ON_START:true}
+    wait-timeout: ${ABADA_MIGRATION_WAIT_TIMEOUT:10m}
+  # Graceful shutdown (M7 C2): on SIGTERM background work stops being acquired, running
+  # work gets this long to finish, then this instance's leases are released.
+  shutdown:
+    drain-timeout: ${ABADA_SHUTDOWN_DRAIN_TIMEOUT:5s}
   # Code that runs inside workflow transactions. Expressions always use sandboxed CEL.
   scripts:
     enabled: ${ABADA_SCRIPTS_ENABLED:false}

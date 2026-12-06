@@ -1,5 +1,6 @@
 package com.abada.engine.files;
 
+import com.abada.engine.lifecycle.WorkDrain;
 import com.abada.engine.core.ActivityHistoryService;
 import com.abada.engine.persistence.entity.ProcessFileEntity;
 import com.abada.engine.persistence.repository.FileSweepLeaseRepository;
@@ -47,6 +48,7 @@ public class FileSweep {
     public record Result(int marked, int deleted, int failed, int orphansDeleted) {
     }
 
+    private final WorkDrain drain;
     private final ProcessFileRepository files;
     private final FileSweepLeaseRepository leases;
     private final ObjectStore store;
@@ -58,7 +60,8 @@ public class FileSweep {
 
     public FileSweep(ProcessFileRepository files, FileSweepLeaseRepository leases, ObjectStore store,
             FilesProperties properties, ActivityHistoryService history, TransactionTemplate transactions,
-            @Value("${abada.files.sweep.enabled:true}") boolean enabled) {
+            @Value("${abada.files.sweep.enabled:true}") boolean enabled, WorkDrain drain) {
+        this.drain = drain;
         this.files = files;
         this.leases = leases;
         this.store = store;
@@ -73,6 +76,10 @@ public class FileSweep {
             initialDelayString = "${abada.files.sweep.initial-delay-ms:90000}")
     public void scheduledSweep() {
         if (!enabled) return;
+        drain.run(this::scheduledSweepNow);
+    }
+
+    private void scheduledSweepNow() {
         try {
             Result result = sweep(Instant.now());
             if (result.marked() + result.deleted() + result.failed() + result.orphansDeleted() > 0) {

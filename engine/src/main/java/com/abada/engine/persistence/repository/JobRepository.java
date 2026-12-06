@@ -3,6 +3,7 @@ package com.abada.engine.persistence.repository;
 import com.abada.engine.persistence.entity.JobEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.stereotype.Repository;
 import jakarta.persistence.LockModeType;
 
@@ -80,4 +81,17 @@ public interface JobRepository extends JpaRepository<JobEntity, String> {
 
     /** Whether a CHILD_DONE job already exists for this child (one per child, whatever its status). */
     boolean existsByKindAndRelatedInstanceId(JobEntity.Kind kind, String relatedInstanceId);
+
+    /**
+     * Hands back every job this instance leased but did not finish (graceful shutdown,
+     * M7 C2): it becomes available at once for another instance. The claim counted an
+     * attempt that never ran, so it is given back too.
+     */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update JobEntity job set job.status = :available, job.leaseOwner = null, job.leaseExpiresAt = null, "
+            + "job.attempts = case when job.attempts > 0 then job.attempts - 1 else 0 end, "
+            + "job.entityVersion = job.entityVersion + 1 "
+            + "where job.status = :leased and job.leaseOwner = :owner")
+    int releaseLeases(@Param("owner") String owner, @Param("leased") JobEntity.Status leased,
+            @Param("available") JobEntity.Status available);
 }

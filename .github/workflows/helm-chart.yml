@@ -2,18 +2,26 @@ name: Helm chart
 
 # M7 C1: lint, schema and kubeconform checks for every values profile, then a
 # kind install with values-dev.yaml that must reach ready, serve Studio and
-# accept a signed-in user. The full Kubernetes release gate (end-to-end test,
-# pod-kill and rolling-upgrade scenarios) is M7 C3.
+# accept a signed-in user. M7 C2: the engine image is built from the branch,
+# and the migration Job, read-only filesystem, shutdown drain and an upgrade are
+# checked on kind. The full Kubernetes release gate (end-to-end test, pod-kill
+# and rolling-upgrade scenarios with work in flight) is M7 C3.
 on:
   pull_request:
     paths:
       - "charts/**"
       - ".github/workflows/helm-chart.yml"
+      - "engine/src/main/**"
+      - "engine/pom.xml"
+      - "engine/Dockerfile.prod.engine"
   push:
     branches: [dev, main]
     paths:
       - "charts/**"
       - ".github/workflows/helm-chart.yml"
+      - "engine/src/main/**"
+      - "engine/pom.xml"
+      - "engine/Dockerfile.prod.engine"
   workflow_dispatch:
     inputs:
       image_tag:
@@ -53,7 +61,7 @@ jobs:
   kind:
     needs: lint
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: azure/setup-helm@v4
@@ -77,18 +85,30 @@ jobs:
             [[ "$attempt" == 60 ]] && { echo "ingress-nginx admission webhook not ready after 120s" >&2; exit 1; }
             sleep 2
           done
+      # The engine behaviour the chart relies on (migration mode, shutdown
+      # drain, stdout-only logs) ships with the engine: test the branch's image.
+      - name: Build the engine image from this commit
+        run: |
+          docker build -f engine/Dockerfile.prod.engine -t "ghcr.io/abadaplatform/abada-engine:ci-${GITHUB_SHA}" .
+          kind load docker-image "ghcr.io/abadaplatform/abada-engine:ci-${GITHUB_SHA}" --name abada
       - name: Install the chart with values-dev.yaml
         run: |
           helm install abada charts/abada -n abada --create-namespace \
             -f charts/abada/values-dev.yaml \
             --set global.imageTag="$IMAGE_TAG" \
+            --set engine.image.tag="ci-${GITHUB_SHA}" \
             --wait --timeout 15m
       - name: Studio, engine and sign-in through the ingress
         run: charts/abada/ci/kind-smoke.sh
+      - name: Migration Job, read-only filesystem, shutdown drain and upgrade (C2)
+        run: charts/abada/ci/kind-c2.sh
       - name: Diagnostics
         if: always()
         run: |
-          kubectl -n abada get pods,svc,ingress,networkpolicy,pdb,hpa -o wide || true
+          kubectl -n abada get pods,jobs,svc,ingress,networkpolicy,pdb,hpa -o wide || true
+          for j in $(kubectl -n abada get jobs -o name 2>/dev/null); do
+            echo "::group::logs $j"; kubectl -n abada logs "$j" --tail=200 || true; echo "::endgroup::"
+          done
           kubectl -n abada describe pods || true
           for d in abada-engine abada-studio abada-agent-worker; do
             echo "::group::logs $d"; kubectl -n abada logs deploy/$d --tail=200 || true; echo "::endgroup::"

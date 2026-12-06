@@ -1,5 +1,6 @@
 package com.abada.engine.core.replay;
 
+import com.abada.engine.lifecycle.WorkDrain;
 import com.abada.engine.persistence.entity.ReplayCaseEntity;
 import com.abada.engine.persistence.repository.ReplayRunRepository;
 import java.time.Instant;
@@ -22,6 +23,7 @@ import org.springframework.stereotype.Component;
 public class ReplayWorker {
     private static final Logger log = LoggerFactory.getLogger(ReplayWorker.class);
 
+    private final WorkDrain drain;
     private final ReplayService service;
     private final ReplayRunRepository runs;
     private final ModelAgentPort agents;
@@ -31,7 +33,8 @@ public class ReplayWorker {
     private final ExecutorService pool;
 
     public ReplayWorker(ReplayService service, ReplayRunRepository runs, ModelAgentPort agents,
-            ReplayProperties properties) {
+            ReplayProperties properties, WorkDrain drain) {
+        this.drain = drain;
         this.service = service;
         this.runs = runs;
         this.agents = agents;
@@ -45,7 +48,9 @@ public class ReplayWorker {
 
     @Scheduled(fixedDelayString = "${abada.replay.tick-ms:2000}", initialDelayString = "${abada.replay.tick-ms:2000}")
     public void tick() {
-        tick(Instant.now());
+        // A case already running keeps its lease until it ends (its model call must not
+        // run twice); no new case is claimed once shutdown has begun.
+        drain.run(() -> tick(Instant.now()));
     }
 
     /** One pass: stop runs over budget, then claim as many cases as there is room for. */
