@@ -168,10 +168,21 @@ flow:
   it. Arrow keys move through the list.
 - **The Properties panel** edits every property of the selected step. It
   opens with the step's name and description, then one section per concern
-  (for an agent: model and prompt, output contract, routing, retries, tools,
-  review, evidence). Sections fold and remember how you left them. Each field
-  shows its APL key in small type, and an engine error appears under the
-  field or rule it is about, with the count on the section heading.
+  (for a human task: assignment, form, outcomes…). Sections fold and remember
+  how you left them. Each field shows its APL key in small type, and an engine
+  error appears under the field or rule it is about, with the count on the
+  section heading.
+- **Agents** keep the panel short: the model, the first lines of the prompt,
+  the routes the canvas needs, and one line per other setting (output
+  contract, files, retries, tools, review, evidence) with its engine issues.
+  **Edit agent**, a click on a setting or a double-click on the agent on the
+  canvas opens the agent editor, one tab per section, each tab with its issues:
+  a large prompt editor that shows the `${…}` inputs it reads, and the output
+  schema built property by property (name, type, required, description,
+  allowed values, lists and nested objects) or written as JSON. The engine
+  checks your changes as you type; they stay in the editor until **Apply**
+  (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd>), which writes them as one
+  undo step. Closing with unapplied changes asks first.
 - **The process itself** is edited in the Properties panel when no step is
   selected (click empty canvas). Set the name, description, category and
   owner; the engine does not act on the last three, they are for people

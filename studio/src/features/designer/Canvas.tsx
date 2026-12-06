@@ -71,6 +71,8 @@ interface CanvasProps {
   layoutPending?: boolean;
   selectedNodeId: string | null;
   onSelectNode: (id: string | null) => void;
+  /** A double click on a node: opens its full editor where it has one (agents). */
+  onOpenNode?: (id: string) => void;
   onNodeMove: (id: string, x: number, y: number) => void;
   onDeleteNode: (id: string) => void;
   /** A new connection; `route` says what it means (next when omitted). */
@@ -163,6 +165,7 @@ const CanvasInner: React.FC<CanvasProps> = ({
   layoutPending,
   selectedNodeId,
   onSelectNode,
+  onOpenNode,
   onNodeMove,
   onDeleteNode,
   onConnectNodes,
@@ -429,6 +432,13 @@ const CanvasInner: React.FC<CanvasProps> = ({
     focusCanvas();
   }, [onSelectNode, focusCanvas, readOnly, selectedNodeId]);
 
+  const onNodeDoubleClick = useCallback((_: unknown, node: Node) => {
+    if (readOnly || !onOpenNode) return;
+    setSelectedEdgeId(null);
+    onSelectNode(node.id);
+    onOpenNode(node.id);
+  }, [onOpenNode, onSelectNode, readOnly]);
+
   const onPaneClick = useCallback(() => {
     setSelectedEdgeId(null);
     onSelectNode(null);
@@ -472,6 +482,7 @@ const CanvasInner: React.FC<CanvasProps> = ({
             onConnectEnd={onConnectEnd}
             onEdgeClick={onEdgeClick}
             onNodeClick={onNodeClick}
+            onNodeDoubleClick={onNodeDoubleClick}
             onNodeDrag={onNodeDrag}
             onNodeDragStop={onNodeDragStop}
             onNodesDelete={onNodesDelete}
