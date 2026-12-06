@@ -1,8 +1,8 @@
 # M7 task specifications — Cloud and Kubernetes native
 
 The tasks of milestone M7. The roadmap lists them; this file holds what each
-one means. C1–C3 ship in a 1.2.x release (new capability, consistent with the
-M5 scope freeze); C4–C8 ship in 1.3.0. Dates are set when 1.2.0 ships.
+one means. C1–C3 ship in 1.3.0, the launch release (decided 2026-12-06, see
+the roadmap); C4–C8 follow the launch.
 
 ---
 
@@ -154,7 +154,7 @@ unchanged.
 
 **Acceptance.** The workflow fails when the chart is broken, when the
 end-to-end test fails on Kubernetes, or when a scenario produces a duplicate
-transition, and passes on the 1.2.x candidate.
+transition, and passes on the 1.3.0 candidate.
 
 ---
 
@@ -253,14 +253,14 @@ distribution, with the evidence regulated buyers ask for.
 - Images and chart signed with cosign (keyless, GitHub OIDC); SBOM (SPDX)
   attached to every image; verification commands in the docs.
 - A GKE Autopilot reference cluster (Cloud SQL, GCS, Workload Identity)
-  running the C3 gate for each 1.3.0 candidate.
+  running the C3 gate for each release candidate.
 - Deployment support matrix: Kubernetes rows (on-premises/kind, GKE with
   Cloud SQL and GCS, EKS with RDS and S3 if C5 RDS is not cut) moved to
   certified only with recorded evidence.
 - Migration guide from a Compose installation to Kubernetes: PostgreSQL dump
   and restore or replication, RustFS to S3/GCS object copy with sha256
   verification, cut-over checklist.
-- 1.3.0 release notes and gate report.
+- Release notes and gate report of the release that ships C4–C8.
 
 **Acceptance.** `cosign verify` succeeds for every published image and the
 chart; the reference cluster passes the gate; the migration guide is executed

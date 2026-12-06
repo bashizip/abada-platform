@@ -1,14 +1,48 @@
-# Abada roadmap — 1.0.0-rc.6 → 1.2.0
+# Abada roadmap — 1.0.0-rc.6 → 1.3.0
 
 This is the only active roadmap. It replaces `roadmap-to-1.0.md`,
 `roadmap-to-1.1.0-rc.md`, `abada-studio-execution-plan.md` and
 `saas-roadmap.md`, which are kept for history in `docs/archive/`. Release publication gates in
 `1.0-rc-publication-gates.md` still apply to every candidate.
 
-Last reviewed: 2026-11-25. Horizon: 2026-09-28 → 2026-12-04. M1–M4 shipped early
+Last reviewed: 2026-12-06. Horizon: 2026-09-28 → 2027-01-24. M1–M4 shipped early
 (1.1.0 on 2026-10-14); M5 shipped as 1.2.0 (tagged 2026-11-12, published
-2026-11-22). M6 and M7 come next; their dates are not set yet. The SDK track
-(L1–L2) runs next to M6. M8 (hosted Abada Cloud, 2.0.0) follows M7.
+2026-11-22). The public launch is no longer on 1.2.0: it waits for **1.3.0, the
+launch release** (Git sync, Business Entities, Kubernetes; see below), planned
+for 2027-01-24, with the launch from 2027-01-25. N1, the SDK track, G4, B5 and
+M7 C4–C8 follow the launch. M8 (hosted Abada Cloud, 2.0.0) follows M7.
+
+## 1.3.0 — the launch release
+
+Decided on 2026-12-06: Git sync, Business Entities and Kubernetes are
+critical, and Abada is not launched publicly without them. They ship together
+in 1.3.0, and the public launch (r/java, Show HN, planned around FOSDEM
+2027-01-30/31) follows it. Scope:
+
+| Track | In 1.3.0 | After the launch |
+| --- | --- | --- |
+| Git sync (M6) | G1 export and import, G2 commit SHA on deploy and CI recipe, G3 Git-managed projects | G4 two-way sync and the VS Code extension |
+| Business Entities | B1 Entity Types and graphical editor, B2 create and seal, B3 attach, B4 change requests | B5 compliance |
+| Kubernetes (M7) | C1 Helm chart, C2 engine on Kubernetes, C3 Kubernetes gate in CI | C4–C8 |
+| Other | — | N1 Office files, SDK track L1–L7, a Studio `/agents` list |
+
+The three tracks run in parallel. G1 comes first in Git sync because G2 and
+the export of Entity Types (B1) build on it; Kubernetes depends on neither.
+G2 and B2 both add a Flyway migration: the first one merged takes `V45`.
+
+| Week (2026–2027) | Git sync | Business Entities | Kubernetes |
+| --- | --- | --- | --- |
+| 12-07 → 12-13 | G1 | B1 engine side (`ENTITY_TYPE`, validation) | C1 |
+| 12-14 → 12-20 | G2 | B2 seal, hash chain, signature | C2 |
+| 12-21 → 12-27 | — | B2 read and verify API | C3 |
+| 12-28 → 01-03 | G3 | B1 graphical editor in Studio | — |
+| 01-04 → 01-10 | G3 | B3 | — |
+| 01-11 → 01-17 | — | B4 | 1.3.0-rc.1 and gate report |
+| 01-18 → 01-24 | — | — | fixes, documentation, release notes, 1.3.0 published |
+
+Release candidates (`1.3.0-rc.N`) go through the usual publication gates
+without public announcement. If a track slips, the launch date moves, not the
+scope.
 
 ## Product definition
 
@@ -44,7 +78,7 @@ telcos, public sector) that must run on their own infrastructure.
 | M3 Agents that act | 11-09 → 11-27 | 1.1.0-rc.2 | Agent uses MCP read tools, proposes an approval-required write, human approves; a crash does not repeat the write; cost per instance visible; a triage agent delegates a sub-case to a governed child process, the parent resumes with its result and the lineage is visible |
 | M4 Governed improvement | 11-30 → 12-18 | 1.1.0 | Override-rate finding → proposal replayed on the last 20 real cases → approved from the replay diff; one-click rollback |
 | M5 Studio experience | 10-19 → 11-12 (published 11-22) | 1.2.0 | Open a finished instance and tell at a glance which path it took and why; start an instance and watch it run step by step at a calm pace with the audit trail writing itself; an engine task fails, the node shows the incident and a Retry in place, the retry plays out on screen; a human fills a sectioned form with a file upload; a decision table is edited in the properties panel; an NL prompt is refined in the workspace and applied; the admin audit shows who changed what |
-| M7 Cloud and Kubernetes native | after 1.2.0 | 1.2.x (C1–C3), 1.3.0 (C4–C8) | The same release images are installed with Compose on a VM and with the Helm chart on kind and on GKE Autopilot; the same end-to-end test passes on all three; an engine pod is killed mid-agent-task and another pod finishes the work with no duplicate model call; the Compose stack and the installer needed no change |
+| M7 Cloud and Kubernetes native | after 1.2.0 | 1.3.0 (C1–C3), after the launch (C4–C8) | The same release images are installed with Compose on a VM and with the Helm chart on kind and on GKE Autopilot; the same end-to-end test passes on all three; an engine pod is killed mid-agent-task and another pod finishes the work with no duplicate model call; the Compose stack and the installer needed no change |
 | M8 Abada Cloud (SaaS) | after M7 | 2.0.0 | Two organisations sign up self-service, choose a plan and a region, deploy a process and run an agent; the isolation suite proves neither can see the other's definitions, instances, tasks, files, workers, audit or usage through the API, a worker, Studio or a webhook; usage is metered and an invoice issued; one organisation exports everything and the export runs unchanged on a self-hosted 2.0.0 install |
 
 ## M1 — Truth and safety
@@ -115,8 +149,8 @@ Full specifications: [`m5-task-specs.md`](m5-task-specs.md).
 
 **Scope frozen on 2026-11-12.** 1.2.0 ships S1–S15 in full. It was tagged on
 2026-11-12 and published on 2026-11-22, ahead of the planned 2026-12-04;
-the public launch follows (r/java 2026-12-08, Show HN 2026-12-15). Nothing
-else enters 1.2.0. 1.2.x brings new features only, not items deferred from
+the public launch, first planned for December, waits for 1.3.0 (decided
+2026-12-06). Nothing else enters 1.2.0. Later releases bring new features only, not items deferred from
 this list, so the cut line below no longer applies to M5: a slip moves the
 release date, not the scope.
 
@@ -140,26 +174,27 @@ plays the event stream back at a human pace, always showing how far behind it is
 - [x] S14 User guide, screenshots, 1.2.0 release notes and gate report
 - [x] S15 Files as agent input (multimodal): an agent node declares `files`; the agent worker downloads them through the engine with its lease and sends them to vision-capable models (images, PDF); file id and sha256 in the evidence, never the bytes; typed error when a model cannot read the type
 
-## M6 — 1.2.x (next release, after 1.2.0, published 2026-11-22)
+## M6 — Git sync and agent files (after 1.2.0)
 
 New features only (see the M5 scope freeze). Full specifications:
-[`m6-task-specs.md`](m6-task-specs.md). Planned on 2026-11-12; dates are set
-when 1.2.0 ships. Git sync (G1–G4) added on 2026-11-25: opt-in and additive,
+[`m6-task-specs.md`](m6-task-specs.md). Planned on 2026-11-12. Since
+2026-12-06, G1–G3 ship in 1.3.0, the launch release (see above); N1 and G4
+follow the launch. Git sync (G1–G4) added on 2026-11-25: opt-in and additive,
 it changes nothing for projects that do not use it. Target: create a project
 locally (for example in VS Code), import it into Studio, and keep the local
 copy and a Studio hosted anywhere in sync through Git.
 
-- [ ] N1 Office and text files as agent input: S15 extended beyond images and PDF. Text formats (CSV, TXT, JSON, Markdown) sent as text; Excel converted to structured text per sheet; Word converted to PDF or text; the conversion runs on the installation's own infrastructure, never at the model provider; the evidence keeps the sha256 of the original file and of the converted content; typed errors for an unsupported format or a conversion over its limits
+- [ ] N1 (after the launch) Office and text files as agent input: S15 extended beyond images and PDF. Text formats (CSV, TXT, JSON, Markdown) sent as text; Excel converted to structured text per sheet; Word converted to PDF or text; the conversion runs on the installation's own infrastructure, never at the model provider; the evidence keeps the sha256 of the original file and of the converted content; typed errors for an unsupported format or a conversion over its limits
 - [ ] G1 Git sync, step 1 (opt-in): export a project as its Studio tree (`processes/*.apl.yaml`, `forms/*.json` from the Form Designer, `resources/`, `media/`, `agents/`, `tests/`) plus `abada.project.yaml`, and import it through the existing revisions; no secret exported; deterministic serialisation, byte-identical round trip; no schema change — [spec](m6-task-specs.md#g--git-sync-opt-in-additive)
 - [ ] G2 Git sync, step 2: optional repository, ref and commit SHA recorded on each deployed definition version and shown in Studio and the audit; CI recipe for GitHub Actions and GitLab CI using `POST /v1/apl/validate`
 - [ ] G3 Git sync, step 3: per-project Git-managed mode, off by default: pull from a linked branch (webhook or schedule), deploy with the SHA, that project read-only in Studio; E16 rollback kept with drift shown; any Git server, offline included
-- [ ] G4 Git sync, step 4 (later): two-way sync between a local project and Studio: commit from Studio to a branch and open a pull or merge request; a local authoring tool (for example a VS Code extension) on the same layout
+- [ ] G4 Git sync, step 4 (after the launch): two-way sync between a local project and Studio: commit from Studio to a branch and open a pull or merge request; a local authoring tool (for example a VS Code extension) on the same layout
 
 ## M7 — Cloud and Kubernetes native (after 1.2.0)
 
 Full specifications: [`m7-task-specs.md`](m7-task-specs.md). Planned on
-2026-11-13; dates are set when 1.2.0 ships. C1–C3 are new capability and ship
-in a 1.2.x release; C4–C8 ship in 1.3.0.
+2026-11-13. Since 2026-12-06, C1–C3 ship in 1.3.0, the launch release (see
+above); C4–C8 follow the launch.
 
 Abada gains a second distribution, Kubernetes / cloud-native, next to the
 self-hosted one. **Guardrails:** the Compose stack, the installer and RustFS
@@ -205,11 +240,11 @@ tenant can always leave with all of its data and run it self-hosted.
 - [ ] P12 Security, compliance and legal: external penetration test focused on tenant isolation; SOC 2 Type I / ISO 27001 readiness plan; terms of service, DPA, privacy policy and sub-processor list; licence position for the control plane and contributions (CLA or DCO) settled with counsel
 - [ ] P13 Launch: pricing page and sign-up on the site, hosted-service documentation, migration guide self-hosted ⇄ cloud, 2.0.0 release notes and gate report
 
-## Track — SDKs in more languages (next to M6, 1.2.x)
+## Track — SDKs in more languages (after the 1.3.0 launch)
 
 Full specifications: [`sdk-task-specs.md`](sdk-task-specs.md). Added and
-decided on 2026-11-22. L1 and L2 ship in 1.2.x next to M6; their dates are set
-when 1.2.0 ships, like M6. L3–L7 follow in that order; the release each one
+decided on 2026-11-22. Since 2026-12-06, L1 and L2 start after the 1.3.0
+launch release; their dates are set then. L3–L7 follow in that order; the release each one
 ships in is set when L2 has shipped.
 
 Teams that adopt Abada already write their workers, their AI agents and the
@@ -236,11 +271,11 @@ worker SDK stays in `sdk/java` for now.
 - [ ] L6 Java API client: `sdk/java` gains the API client next to its worker client, so every language offers both; passes L1
 - [ ] L7 Release and documentation: each SDK repository publishes its own versions after passing the pinned suite; the engine release gate runs the shipped SDKs against each candidate; a quick-start per language in the user guide; the README, site and claims register list only the SDKs that have shipped
 
-## Track — Business Entities (after M6)
+## Track — Business Entities (1.3.0)
 
 Full specifications: [`business-entities-task-specs.md`](business-entities-task-specs.md).
 Designed and accepted on 2026-12-05 ([ADR-004](../adr/ADR-004-business-entities.md)).
-B1–B3 are planned for 1.3.0 and B4–B5 after it; dates are set when M6 ships.
+B1–B4 ship in 1.3.0, the launch release (decided 2026-12-06); B5 follows the launch.
 Opt-in and additive: a process without an `entity` block behaves exactly as before.
 
 A process produces a **Business Entity**: a durable business file with an

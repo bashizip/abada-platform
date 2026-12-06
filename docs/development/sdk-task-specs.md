@@ -1,9 +1,9 @@
 # SDK track — task specifications
 
 The tasks of the SDK track. The roadmap lists them; this file holds what each
-one means. Added and decided on 2026-11-22: L1 and L2 ship in 1.2.x next to
-M6, with dates set when 1.2.0 ships; L3–L7 follow in that order, and the
-release each one ships in is set when L2 has shipped.
+one means. Added and decided on 2026-11-22. Since 2026-12-06, L1 and L2 start
+after 1.3.0, the launch release (see the roadmap); L3–L7 follow in that order,
+and the release each one ships in is set when L2 has shipped.
 
 ---
 
