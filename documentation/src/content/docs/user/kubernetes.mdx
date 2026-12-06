@@ -56,6 +56,19 @@ Kubernetes Secret: the chart refuses a password written in its values.
 
 </Steps>
 
+## Upgrades and restarts
+
+Before the engine pods of a new version start, a Job migrates the database
+schema once (`kubectl -n abada logs job/abada-migrate` shows it). If it fails,
+the upgrade stops and the running version keeps serving. An engine pod that
+starts before the migration finished stays unready until it has.
+
+When Kubernetes stops an engine pod (an upgrade, a node drain, a scale-down),
+the pod finishes what it is doing and hands its pending background work to
+the other pods before it exits, so timers and events are not held until a
+lease expires. Agent tasks are held by the Agent Worker and are not affected.
+Logs go to the pod's standard output, as JSON.
+
 ## Try it on kind
 
 `values-dev.yaml` adds an in-cluster PostgreSQL, Keycloak (users `alice` and

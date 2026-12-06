@@ -112,11 +112,45 @@ With `networkPolicy.enabled` (the default):
   browser needs no CORS; `ABADA_ALLOWED_ORIGINS` is set to the public origin.
 - **Studio configuration** is rendered into a ConfigMap mounted as
   `/config.js`; changing it rolls the Studio pods. No image rebuild.
-- **Schema migrations.** Until M7 C2 the engine runs Flyway when it
-  starts. Migration as a Helm hook Job, graceful lease release on SIGTERM and
-  scheduler safety with N replicas are M7 C2.
-- **Logs** go to stdout. The 1.2 engine image also writes a log file under
-  `/app/logs`, which is an `emptyDir` here.
+- **Schema migrations (M7 C2).** A Job runs Flyway once per install or
+  upgrade with the engine image (`ABADA_MODE=migrate`): it migrates and exits,
+  without starting the engine. It is a `pre-install,pre-upgrade` Helm hook, so
+  the schema is current before any new engine pod rolls out; a failed Job
+  stops the upgrade and stays for its logs (`kubectl -n abada logs
+  job/abada-migrate`). Engine pods run with `ABADA_MIGRATE_ON_START=false`:
+  they never migrate, and one that starts before the Job finished waits,
+  unready, until no migration is pending (`engine.migration.waitTimeoutSeconds`,
+  default 600; the startup probe allows that plus five minutes), then
+  Hibernate validates the schema. With `values-dev.yaml` the chart's own
+  PostgreSQL does not exist before install, so there the Job is an ordinary
+  resource (`abada-migrate-<revision>`) and the pods wait for it.
+  `engine.migration.job.enabled: false` makes every engine pod migrate on
+  start, as Compose does; Flyway's lock keeps concurrent starts safe. The Job
+  runs before the chart's ServiceAccounts exist, so it uses the namespace's
+  default ServiceAccount without a token, unless
+  `engine.migration.job.serviceAccountName` names another.
+- **Graceful shutdown (M7 C2).** When a pod is deleted, drained or replaced it
+  pauses `engine.shutdown.preStopSleepSeconds` (5) so the endpoints stop
+  routing to it, then on SIGTERM: it reports unready, stops acquiring
+  background work (due jobs, outbox events, replay cases, the sweeps and
+  refreshes), lets the running work finish within
+  `engine.shutdown.drainTimeoutSeconds` (25), releases the job and outbox
+  leases it still holds so another pod takes that work at once instead of
+  after the lease expiry (120 s for jobs, 30 s for events), and drains
+  in-flight HTTP requests within `engine.shutdown.requestTimeoutSeconds` (20).
+  `terminationGracePeriodSeconds` (60) must cover the three; the chart refuses
+  a smaller value. Agent work is leased by the agent worker, not by an engine
+  pod: deleting an engine pod leaves those leases alone, and the worker
+  reports through the Service to the remaining pods.
+- **Several replicas.** Every scheduled loop is safe with N engine pods:
+  due jobs, outbox events, replay cases and expired evidence are claimed with
+  `FOR UPDATE SKIP LOCKED`, so each item is handled once; the file sweep and
+  Insight hold a singleton lease; model discovery and the price catalog take
+  a per-refresh lease and skip a refresh another pod did within its interval.
+  See [runtime-semantics.md](../reference/runtime-semantics.md#shutdown-and-replicas).
+- **Logs** go to stdout only, as JSON (Spring profile `kubernetes`, added by
+  the chart). The engine writes nothing outside `/tmp`, an `emptyDir`; the
+  root filesystem is read-only.
 - **Autoscaling.** The engine HPA scales on CPU; `engine.autoscaling.pendingWork`
   adds a Pods metric served by a metrics adapter (for example
   prometheus-adapter).
@@ -130,10 +164,15 @@ charts/abada/ci/schema-tests.sh          # lint, render, schema rejections, kube
 python3 charts/abada/ci/generate-schema.py   # after a change to values.yaml
 ```
 
-The `Helm chart` workflow runs these checks and installs `values-dev.yaml` on
-kind (`charts/abada/ci/kind-smoke.sh`): Studio and `/config.js` through the
+The `Helm chart` workflow runs these checks, builds the engine image from the
+commit and installs `values-dev.yaml` on kind with it
+(`charts/abada/ci/kind-smoke.sh`): Studio and `/config.js` through the
 ingress, engine readiness, a Keycloak sign-in as alice and authenticated API
-calls.
+calls. `charts/abada/ci/kind-c2.sh` then checks the migration Job and that the
+engine waited for it, that only `/tmp` is writable, that a deleted engine pod
+drains and releases its leases, and that `helm upgrade` runs a new migration
+Job and rolls the engine. The pod-kill and rolling-upgrade scenarios with work
+in flight belong to the C3 gate.
 
 ## Publication
 

@@ -582,6 +582,43 @@ event: it is not written to the outbox, so webhooks and stream consumers see no
 extra traffic. Instances started before 1.2 have no `FLOW_TAKEN` for their
 earlier steps; the Studio then labels their diagram path "reconstructed".
 
+## Shutdown and replicas
+
+Since M7 C2 the engine stops in a defined order when it receives SIGTERM
+(Kubernetes, `docker stop`):
+
+1. Spring Boot reports the instance unready (`REFUSING_TRAFFIC`).
+2. No background loop acquires new work: the job poller, the immediate run of
+   a `CHILD_DONE` job, the outbox dispatcher, the replay worker, the file and
+   evidence sweeps, Insight and the AI refreshes skip their next run, and a
+   batch already claimed stops before its next item.
+3. Work already running finishes, within `abada.shutdown.drain-timeout`
+   (`ABADA_SHUTDOWN_DRAIN_TIMEOUT`, default 5 s; 25 s in the Helm chart).
+4. The instance releases the leases it still holds: its leased jobs become
+   `AVAILABLE` (the claim is not counted as an attempt) and its leased,
+   unpublished outbox events become claimable. Another instance takes them on
+   its next poll instead of after the lease expiry. Releasing is safe even when
+   step 3 timed out: execution re-checks the lease under the row lock, so a
+   released job is never applied twice. An event whose delivery was still in
+   progress may be delivered twice, which the at-least-once contract allows.
+   A replay case keeps its lease until it ends: its model call must not run
+   twice.
+5. The web server drains in-flight requests (`server.shutdown=graceful`,
+   within `spring.lifecycle.timeout-per-shutdown-phase`).
+
+If the process is killed before step 4, leases expire as before: 120 s for a
+job, 30 s for an outbox event. External-task leases belong to workers and are
+not touched by an engine shutdown.
+
+Every scheduled loop is safe with N replicas:
+
+| Loop | Why it runs once per item or period |
+| --- | --- |
+| Due jobs, outbox delivery, replay cases | Claimed with `FOR UPDATE SKIP LOCKED` and a lease; each replica gets disjoint items |
+| Evidence retention sweep | Rows locked with `SKIP LOCKED`; the purge is idempotent (a purged row no longer matches) |
+| File sweep, Insight | Singleton lease row; one replica at a time |
+| Model discovery, price catalog | Per-refresh lease (`ai_refresh_state`) with the time of the last refresh; a replica skips a refresh another did within the interval |
+
 ## Definition versions and caches
 
 Redeploying changed BPMN under an existing process key creates an immutable
