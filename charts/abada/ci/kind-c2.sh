@@ -13,6 +13,14 @@ ns="${ABADA_NAMESPACE:-abada}"
 release="${ABADA_RELEASE:-abada}"
 base="${ABADA_BASE_URL:-http://abada.localhost}"
 
+# The ingress needs a moment to route to a pod that just became ready.
+ready_through_ingress() {
+  local n=0
+  until curl -fsS "$base/api/actuator/health/readiness" >/dev/null; do
+    n=$((n + 1)); [ "$n" -ge 30 ] && return 1; sleep 2
+  done
+}
+
 job_complete() {
   kubectl -n "$ns" wait --for=condition=complete "job/$1" --timeout=600s
 }
@@ -54,13 +62,13 @@ grep -E "shutdown_drain (work_finished|timeout)" /tmp/engine-shutdown.log \
 grep -q "shutdown_drain released=" /tmp/engine-shutdown.log \
   || { echo "no lease release in the stopped pod's log"; exit 1; }
 kubectl -n "$ns" rollout status deployment/"${release}-engine" --timeout=600s
-curl -fsS "$base/api/actuator/health/readiness" >/dev/null
+ready_through_ingress
 
 echo "helm upgrade runs a new migration Job and rolls the engine"
 helm upgrade "$release" charts/abada -n "$ns" --reuse-values \
   --set-string engine.podAnnotations.c2-upgrade="$(date +%s)" --wait --timeout 15m
 job_complete "${release}-migrate-2"
 kubectl -n "$ns" rollout status deployment/"${release}-engine" --timeout=600s
-curl -fsS "$base/api/actuator/health/readiness" >/dev/null
+ready_through_ingress
 
 echo "kind C2 checks passed"
