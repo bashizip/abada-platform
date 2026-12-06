@@ -8,8 +8,9 @@ VERSION="${1:?Usage: ./release/build-bundle.sh VERSION}"
   exit 64
 }
 # Registry the bundle's images are pulled from. Releases up to 1.2.0 were
-# published under ghcr.io/bashizip (those images stay there for existing
-# installations); from 1.2.1 on, images are published under the organisation.
+# first published under ghcr.io/bashizip, where they stay for existing
+# installations; 1.2.0 was copied to the organisation, which publishes
+# every later release.
 ABADA_IMAGE_REGISTRY="${ABADA_IMAGE_REGISTRY:-ghcr.io/abadaplatform}"
 OUTPUT_DIR="$ROOT_DIR/release/dist"
 BUNDLE_NAME="abada-platform-$VERSION"
