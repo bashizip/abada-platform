@@ -126,6 +126,29 @@ every save; key unique per project; `POST /v1/apl/validate` validates a source
 with `kind: EntityType`. Reference: [`entity-types.md`](../reference/entity-types.md).
 Still open in B1: the graphical editor below and the G1 export and import.
 
+## B2 — Create and seal, engine side (done)
+
+`metadata.entity` in `create` mode (`ABADA-APL-ENTITY-001`); mapping checked
+at deployment against the project's type, which is pinned in `entity_types`
+(`ABADA-APL-ENTITY-002`, a listed change process not deployed is the warning
+`ABADA-APL-ENTITY-003`); tables in `V46`; sealing in the transaction of the
+completing command, RFC 8785 canonical content, SHA-256 hash chain, Ed25519
+signature, `pii` fields encrypted with a per-entity data key from the start
+(so B5 can shred without changing the hash format); `entity.created` outbox
+event without field values; read, verify and public-key API under
+`/v1/projects/{projectId}/entities`. Reference:
+[`business-entities.md`](../reference/business-entities.md).
+
+Differences from the sketch above, on purpose: the API is project-scoped like
+every other runtime route; the content column is `content_json` (with
+`content_format`), since only `pii` values inside it are encrypted;
+`entity_change_requests` arrives with B4, which is the first task to use it;
+`entity_key_sequences` holds the `${seq:N}` counter.
+
+Still open in B2: the Studio entity view; per-field provenance names the
+mapping expression and the instance, not yet the node and actor that wrote
+each variable (the engine does not track variable writers today).
+
 ## B1 — Graphical Entity Type editor
 
 Requested on 2026-12-06. Built like the Form Designer

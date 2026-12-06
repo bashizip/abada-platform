@@ -90,6 +90,11 @@ metadata:                 # required — authoring metadata
       required: <bool>    #   optional — default false (documentation; not checked on the start payload yet)
       description: <string>
       sensitive: <bool>   #   optional — default false; masked in redacted agent evidence
+  entity:                 # optional — Business Entity this process creates (ADR-004)
+    type: <typeKey>       #   required — an Entity Type of the project
+    mode: create          #   optional — create (default); read and change come later
+    seal_on: end          #   optional — end (default): sealed when the instance completes
+    mapping:              #   required — entity field to expression, e.g. full_name: ${applicant.name}
 flow:                     # required — the executable graph
   entry: <nodeId>         # required — id of the start node
   nodes: [ <APLNode>, ... ]  # required — at least one node
@@ -101,6 +106,12 @@ node. Declarations are checked statically (§6.1); the engine does **not** yet
 enforce them on the start payload. A declaration with `sensitive: true` is
 masked in redacted agent and decision-input evidence (§3.2.2, §4.5): fields with that name and the
 variable's value wherever it appears.
+
+`metadata.entity` makes the process create a Business Entity: when an
+instance completes, the engine seals version 1 of an entity of that type from
+the mapped fields only, hashed, chained and signed, in the same transaction.
+The deployment checks the mapping against the project's Entity Type and pins
+that type's version. See [`business-entities.md`](business-entities.md).
 
 - `version` is currently `abada.io/v1`. It is the APL language version, not a
   process semantic version.

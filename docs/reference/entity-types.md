@@ -1,8 +1,9 @@
 # Entity Types (Business Entities, B1)
 
-Status: **engine side of B1 implemented** (resource kind, schema, rules,
-validation). Processes cannot use Entity Types yet: creating and sealing
-entities is B2, attaching them is B3, change requests are B4
+Status: **engine side of B1 and B2 implemented** (resource kind, schema,
+rules, validation; processes in `create` mode seal entities, see
+[`business-entities.md`](business-entities.md)). Attaching entities is B3,
+change requests are B4
 ([ADR-004](../adr/ADR-004-business-entities.md),
 [task specifications](../development/business-entities-task-specs.md)).
 Nothing in this page changes how existing processes deploy or run.
@@ -29,8 +30,10 @@ each problem as `{ path, message }`, `path` being a JSON Pointer into the
 document. The type key (`metadata.key`) is unique per project. Other resource
 kinds are not affected.
 
-The resource is the editable draft. The immutable, versioned copy that a
-deployment pins (table `entity_types`) arrives with B2.
+The resource is the editable draft. Deploying a process that creates
+entities of this type pins an immutable copy in table `entity_types`: a new
+type version only when the document changed, so editing the resource never
+changes what an already deployed process seals.
 
 ## Document
 
@@ -120,8 +123,11 @@ already used by another Entity Type of the project is an error;
 
 ## Not yet
 
-- Checks that need deployed processes (every change process exists, the
-  mapping of a creating process matches the field types, a field used by a
-  deployed process cannot be deleted or retyped) come with B2.
+- A field used by a deployed process can still be deleted or retyped in the
+  draft; the next deployment then fails its mapping check. Refusing the edit
+  in the editor comes with the graphical editor.
+- A change process the type lists but the project has not deployed is a
+  deployment warning (`ABADA-APL-ENTITY-003`), not an error, until change
+  processes can run in `change` mode (B4).
 - The graphical Entity Type editor in Studio and the export and import of
   Entity Types through Git sync G1 are the rest of B1.
