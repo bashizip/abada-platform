@@ -3,6 +3,7 @@ package com.abada.engine.persistence.repository;
 import com.abada.engine.persistence.entity.OutboxEventEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -26,4 +27,11 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEventEntity, 
     long countByPublishedAtIsNull();
 
     List<OutboxEventEntity> findByAggregateIdOrderByOccurredAt(String aggregateId);
+
+    /** Hands back the unpublished events this instance leased (graceful shutdown, M7 C2). */
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("update OutboxEventEntity event set event.leaseOwner = null, event.leaseExpiresAt = null, "
+            + "event.entityVersion = event.entityVersion + 1 "
+            + "where event.leaseOwner = :owner and event.publishedAt is null")
+    int releaseLeases(@Param("owner") String owner);
 }

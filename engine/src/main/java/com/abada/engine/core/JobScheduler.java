@@ -1,5 +1,6 @@
 package com.abada.engine.core;
 
+import com.abada.engine.lifecycle.WorkDrain;
 import com.abada.engine.observability.EngineMetrics;
 import com.abada.engine.observability.TraceLogContext;
 import com.abada.engine.persistence.entity.JobEntity;
@@ -28,16 +29,20 @@ public class JobScheduler {
     private final EngineMetrics engineMetrics;
     private final Tracer tracer;
     private final TimerJobCommandService commands;
+    private final WorkDrain drain;
     private AbadaEngine abadaEngine;
     private final String leaseOwner = UUID.randomUUID().toString();
 
     @Autowired
     public JobScheduler(JobRepository jobRepository, EngineMetrics engineMetrics, Tracer tracer,
-            TimerJobCommandService commands) {
+            TimerJobCommandService commands, WorkDrain drain) {
         this.jobRepository = jobRepository;
         this.engineMetrics = engineMetrics;
         this.tracer = tracer;
         this.commands = commands;
+        this.drain = drain;
+        // At shutdown, leased jobs not yet run go back to AVAILABLE for another instance.
+        drain.onShutdownRelease("jobs", () -> commands.releaseLeases(leaseOwner));
     }
 
     // Using setter injection to resolve circular dependency with AbadaEngine
@@ -133,6 +138,8 @@ public class JobScheduler {
      * claim or fails, the job stays durable and is picked up later.
      */
     void runSoon(String jobId) {
+        // During shutdown the job stays AVAILABLE; another instance's poller runs it.
+        if (!drain.tryEnter()) return;
         Thread.ofVirtual().name("abada-job-" + jobId).start(() -> {
             try {
                 if (commands.claim(jobId, leaseOwner, Instant.now())) {
@@ -147,6 +154,8 @@ public class JobScheduler {
                 } catch (Exception ignored) {
                     // The lease expires and the poller reclaims the job.
                 }
+            } finally {
+                drain.exit();
             }
         });
     }
@@ -159,6 +168,15 @@ public class JobScheduler {
             initialDelayString = "${abada.jobs.initial-delay-ms:60000}")
     @WithSpan("abada.job.execute.due")
     public void executeDueJobs() {
+        if (!drain.tryEnter()) return;
+        try {
+            executeDueJobsNow();
+        } finally {
+            drain.exit();
+        }
+    }
+
+    private void executeDueJobsNow() {
         Span span = tracer.spanBuilder("abada.job.execute.due").startSpan();
         
         try (var scope = TraceLogContext.open(span)) {
@@ -179,6 +197,8 @@ public class JobScheduler {
             log.info("Found {} due jobs to execute.", dueJobs.size());
 
             for (JobEntity job : dueJobs) {
+                // Shutdown began: the rest of the batch is released, not run here.
+                if (!drain.isAccepting()) break;
                 Timer.Sample sample = engineMetrics.startJobExecutionTimer();
                 Span jobSpan = tracer.spanBuilder("abada.job.execute").startSpan();
                 

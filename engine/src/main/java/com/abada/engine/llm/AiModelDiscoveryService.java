@@ -1,5 +1,6 @@
 package com.abada.engine.llm;
 
+import com.abada.engine.lifecycle.WorkDrain;
 import com.abada.engine.persistence.entity.AiProviderModelsEntity;
 import com.abada.engine.persistence.repository.AiProviderModelsRepository;
 import java.time.Duration;
@@ -33,6 +34,7 @@ public class AiModelDiscoveryService implements Supplier<Set<String>> {
 
     public record ProviderModels(String providerId, List<String> models, Instant refreshedAt, String lastError) {}
 
+    private final WorkDrain drain;
     private final AiProviderModelsRepository repository;
     private final AiProviderRegistry registry;
     private final AiProviderGateway gateway;
@@ -46,7 +48,8 @@ public class AiModelDiscoveryService implements Supplier<Set<String>> {
     public AiModelDiscoveryService(AiProviderModelsRepository repository, AiProviderRegistry registry,
             AiProviderGateway gateway, AiRefreshLeases leases, PlatformTransactionManager transactionManager,
             @Value("${abada.ai.model-discovery.enabled:true}") boolean enabled,
-            @Value("${abada.ai.model-discovery.refresh-hours:24}") long refreshHours) {
+            @Value("${abada.ai.model-discovery.refresh-hours:24}") long refreshHours, WorkDrain drain) {
+        this.drain = drain;
         this.repository = repository;
         this.registry = registry;
         this.gateway = gateway;
@@ -94,7 +97,12 @@ public class AiModelDiscoveryService implements Supplier<Set<String>> {
     @Scheduled(fixedDelayString = "${abada.ai.model-discovery.check-interval-ms:3600000}",
             initialDelayString = "${abada.ai.model-discovery.initial-delay-ms:90000}")
     public void scheduledRefresh() {
-        for (ResolvedAiProvider provider : registry.activeProviders()) refresh(provider.id(), false);
+        drain.run(() -> {
+            for (ResolvedAiProvider provider : registry.activeProviders()) {
+                if (!drain.isAccepting()) return;
+                refresh(provider.id(), false);
+            }
+        });
     }
 
     /** Reads the provider's model list when due (or {@code force}); never throws. */

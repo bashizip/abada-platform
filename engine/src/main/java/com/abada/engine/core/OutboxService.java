@@ -51,6 +51,12 @@ public class OutboxService {
         }).toList();
     }
 
+    /** Releases the events {@code owner} leased and did not publish, for another instance. */
+    @org.springframework.transaction.annotation.Transactional
+    public int releaseLeases(String owner) {
+        return repository.releaseLeases(owner);
+    }
+
     @AtomicRuntimeCommand
     public void markPublished(String id, String owner, Instant publishedAt) {
         OutboxEventEntity event = requireOwned(id, owner);

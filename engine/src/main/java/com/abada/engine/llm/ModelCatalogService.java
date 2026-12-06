@@ -1,5 +1,6 @@
 package com.abada.engine.llm;
 
+import com.abada.engine.lifecycle.WorkDrain;
 import com.abada.engine.core.model.ModelPrice;
 import com.abada.engine.persistence.entity.ModelCatalogPriceEntity;
 import com.abada.engine.persistence.repository.ModelCatalogPriceRepository;
@@ -45,6 +46,7 @@ public class ModelCatalogService {
     public record CatalogStatus(boolean enabled, String url, Instant refreshedAt, String status, String message,
             Integer modelCount, Instant snapshotTaken) {}
 
+    private final WorkDrain drain;
     private final ModelCatalogPriceRepository catalog;
     private final AiProviderGateway gateway;
     private final AiRefreshLeases leases;
@@ -58,7 +60,8 @@ public class ModelCatalogService {
             ObjectMapper objectMapper, PlatformTransactionManager transactionManager,
             @Value("${abada.ai.price-catalog.enabled:true}") boolean enabled,
             @Value("${abada.ai.price-catalog.url:https://openrouter.ai/api/v1/models}") String url,
-            @Value("${abada.ai.price-catalog.refresh-hours:24}") long refreshHours) {
+            @Value("${abada.ai.price-catalog.refresh-hours:24}") long refreshHours, WorkDrain drain) {
+        this.drain = drain;
         this.catalog = catalog;
         this.gateway = gateway;
         this.leases = leases;
@@ -116,7 +119,7 @@ public class ModelCatalogService {
     @Scheduled(fixedDelayString = "${abada.ai.price-catalog.check-interval-ms:3600000}",
             initialDelayString = "${abada.ai.price-catalog.initial-delay-ms:60000}")
     public void scheduledRefresh() {
-        refresh(false);
+        drain.run(() -> refresh(false));
     }
 
     /** Reads the catalog when it is due (or {@code force}) and records changed prices. */

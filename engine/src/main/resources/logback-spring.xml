@@ -12,8 +12,8 @@
         </encoder>
     </appender>
 
-    <!-- File Appender (disabled during tests) -->
-    <springProfile name="!test &amp; !integration-persistence">
+    <!-- File Appender (disabled during tests and on Kubernetes, where logs go to stdout only) -->
+    <springProfile name="!test &amp; !integration-persistence &amp; !kubernetes">
         <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
             <file>logs/abada-engine.log</file>
             <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
@@ -86,7 +86,7 @@
     </springProfile>
 
     <!-- Production Profile Loggers -->
-    <springProfile name="prod">
+    <springProfile name="prod &amp; !kubernetes">
         <logger name="com.abada.engine" level="INFO" additivity="false">
             <appender-ref ref="JSON"/>
             <appender-ref ref="ASYNC_FILE"/>
@@ -118,10 +118,39 @@
         </logger>
     </springProfile>
 
+    <!-- Kubernetes Profile Loggers: JSON on stdout only, no log file (M7 C2) -->
+    <springProfile name="prod &amp; kubernetes">
+        <logger name="com.abada.engine" level="INFO" additivity="false">
+            <appender-ref ref="JSON"/>
+        </logger>
+
+        <logger name="io.opentelemetry" level="INFO" additivity="false">
+            <appender-ref ref="JSON"/>
+        </logger>
+
+        <logger name="io.micrometer" level="INFO" additivity="false">
+            <appender-ref ref="JSON"/>
+        </logger>
+
+        <logger name="org.springframework.web" level="INFO" additivity="false">
+            <appender-ref ref="JSON"/>
+        </logger>
+
+        <logger name="org.hibernate.SQL" level="INFO" additivity="false">
+            <appender-ref ref="JSON"/>
+        </logger>
+
+        <logger name="org.hibernate.type.descriptor.sql" level="INFO" additivity="false">
+            <appender-ref ref="JSON"/>
+        </logger>
+    </springProfile>
+
     <!-- Root logger -->
-    <root level="INFO">
-        <appender-ref ref="CONSOLE"/>
-    </root>
+    <springProfile name="!kubernetes">
+        <root level="INFO">
+            <appender-ref ref="CONSOLE"/>
+        </root>
+    </springProfile>
 
     <!-- Profile-specific configurations -->
     <springProfile name="!prod">
@@ -131,11 +160,18 @@
         </root>
     </springProfile>
 
-    <springProfile name="prod">
+    <springProfile name="prod &amp; !kubernetes">
         <!-- Production profile uses JSON logging -->
         <root level="INFO">
             <appender-ref ref="JSON"/>
             <appender-ref ref="ASYNC_FILE"/>
+        </root>
+    </springProfile>
+
+    <springProfile name="prod &amp; kubernetes">
+        <!-- Kubernetes: one JSON line per event on stdout, nothing on disk -->
+        <root level="INFO">
+            <appender-ref ref="JSON"/>
         </root>
     </springProfile>
 </configuration>

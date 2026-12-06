@@ -1,5 +1,6 @@
 package com.abada.engine.core.agent;
 
+import com.abada.engine.lifecycle.WorkDrain;
 import com.abada.engine.core.ActivityHistoryService;
 import com.abada.engine.persistence.entity.AgentStepEntity;
 import com.abada.engine.persistence.entity.ExternalTaskEntity;
@@ -36,6 +37,7 @@ public class EvidenceRetentionSweep {
 
     public record Result(int purged, int workingCopiesCleared, int startInputsPurged, int decisionInputsPurged) {}
 
+    private final WorkDrain drain;
     private final AgentStepRepository steps;
     private final ActivityHistoryService history;
     private final TransactionTemplate transactions;
@@ -47,7 +49,9 @@ public class EvidenceRetentionSweep {
             TransactionTemplate transactions,
             com.abada.engine.persistence.repository.ProcessStartInputRepository startInputs,
             com.abada.engine.persistence.repository.ReplayRunRepository replayRuns,
-            com.abada.engine.persistence.repository.DecisionInputEvidenceRepository decisionInputs) {
+            com.abada.engine.persistence.repository.DecisionInputEvidenceRepository decisionInputs,
+            WorkDrain drain) {
+        this.drain = drain;
         this.decisionInputs = decisionInputs;
         this.replayRuns = replayRuns;
         this.startInputs = startInputs;
@@ -59,6 +63,10 @@ public class EvidenceRetentionSweep {
     @Scheduled(fixedDelayString = "${abada.evidence.purge-interval-ms:900000}",
             initialDelayString = "${abada.evidence.purge-initial-delay-ms:120000}")
     public void scheduledSweep() {
+        drain.run(this::scheduledSweepNow);
+    }
+
+    private void scheduledSweepNow() {
         Result result = sweep(Instant.now());
         if (result.purged() > 0 || result.workingCopiesCleared() > 0 || result.startInputsPurged() > 0
                 || result.decisionInputsPurged() > 0) {
