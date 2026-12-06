@@ -120,6 +120,32 @@ export const flattenTreeFolders = (nodes: ProjectTreeNode[],
   return out;
 };
 
+/** Git sync G1: what an import did, or would do on a dry run, to one path. */
+export type ProjectImportAction = 'CREATE' | 'UPDATE' | 'UNCHANGED' | 'KEEP_STUDIO' | 'CONFLICT';
+
+export interface ProjectImportEntry {
+  path: string;
+  type: string;
+  action: ProjectImportAction;
+  reason: string | null;
+}
+
+export interface ProjectImportResult {
+  applied: boolean;
+  entries: ProjectImportEntry[];
+  createdFolders: string[];
+  ignored: string[];
+  notInImport: string[];
+}
+
+/** A refused import: the paths changed in Studio and in the folder since the export. */
+export class ProjectImportConflictError extends Error {
+  constructor(message: string, readonly conflicts: { path: string; reason: string }[]) {
+    super(message);
+    this.name = 'ProjectImportConflictError';
+  }
+}
+
 const headers = (json = true): HeadersInit => ({
   ...(json ? { 'Content-Type': 'application/json' } : {}),
 });
@@ -252,6 +278,31 @@ export class ProjectAPI {
       body: JSON.stringify({ description: workflow.description || '',
         aplSource: stringifyAPLYaml(workflowToAPL(workflow)) }),
     }).then(checked<ProjectDocument>);
+  }
+
+  /** The project as a ZIP of its folder (processes, forms, resources, abada.project.yaml). */
+  static async exportArchive(projectId: string, includeArchived = false): Promise<{ blob: Blob; fileName: string }> {
+    const response = await authenticatedFetch(
+      `${this.BASE}/${projectId}/export?includeArchived=${includeArchived}`, { headers: headers(false) });
+    if (!response.ok) throw await apiError(response);
+    const disposition = response.headers.get('Content-Disposition') ?? '';
+    const match = /filename="?([^";]+)"?/.exec(disposition);
+    return { blob: await response.blob(), fileName: match?.[1] ?? 'project.zip' };
+  }
+
+  /** Imports a project folder ZIP; `dryRun` reports the plan without writing. */
+  static async importArchive(projectId: string, archive: Blob, dryRun: boolean): Promise<ProjectImportResult> {
+    const response = await authenticatedFetch(`${this.BASE}/${projectId}/import?dryRun=${dryRun}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: archive,
+    });
+    if (response.status === 409) {
+      const payload = await response.json().catch(() => ({})) as {
+        message?: string; details?: { conflicts?: { path: string; reason: string }[] };
+      };
+      throw new ProjectImportConflictError(payload.message ?? 'Import refused: conflicts',
+        payload.details?.conflicts ?? []);
+    }
+    return checked<ProjectImportResult>(response);
   }
 
   static async deployDocument(projectId: string, workflow: WorkflowFile): Promise<DeploymentResult> {

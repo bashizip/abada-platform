@@ -14,6 +14,7 @@ import { FormEditor } from '@/features/designer/FormEditor';
 import { FormSchema } from '@/features/inbox/formSchema';
 import { emptyFormSchema, formResourceOf } from '@/lib/forms/formResource';
 import { JsonViewer } from '@/components/json/JsonViewer';
+import { ProjectArchiveControls } from '@/components/ProjectArchiveControls';
 
 /** The parsed JSON, or undefined when the text is not JSON (it is then shown as text). */
 const parseJson = (text: string): unknown => {
@@ -828,6 +829,7 @@ export const ProjectExplorer: React.FC<ProjectExplorerProps> = ({
             className="p-1 rounded hover:bg-charcoal text-sand hover:text-linen">
             <Plus className="w-3.5 h-3.5" />
           </button>
+          <ProjectArchiveControls projectId={projectId} disabled={busy} onImported={() => void refetch()} />
           <button title="Refresh Project Files" disabled={busy}
             onClick={() => void refetch()}
             className="p-1 rounded hover:bg-charcoal text-sand hover:text-linen">
