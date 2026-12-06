@@ -246,6 +246,14 @@ flow:
   the bytes. The file appears as a chip in the instance's variables, and
   people who may see the instance download it through the engine. Details:
   [process files](https://github.com/bashizip/abada-platform/blob/dev/docs/reference/process-files.md).
+- **Project folder (export and import).** The **Project** panel header
+  exports the project as a ZIP of plain files (processes as `*.apl.yaml`,
+  forms as `forms/<formKey>.json`, resources and an `abada.project.yaml`
+  manifest) to keep in a Git repository, and imports such a folder back.
+  Import shows what it would create, update or ignore before writing
+  anything, and refuses a file that was changed both in Studio and in the
+  folder since the export, so it never overwrites work done in Studio.
+  Details: [project folder](https://github.com/bashizip/abada-platform/blob/dev/docs/reference/project-folder.md).
 - **Undo and redo** cover every edit of the open process (<kbd>⌘Z</kbd> /
   <kbd>Ctrl+Z</kbd>, <kbd>⇧⌘Z</kbd> / <kbd>Ctrl+Y</kbd>), 100 steps per process.
 
