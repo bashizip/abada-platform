@@ -20,6 +20,10 @@ on:
         description: Release images to install on kind
         required: false
         default: "1.2.0"
+      image_registry:
+        description: Registry of those images (1.2.0 and earlier live under ghcr.io/bashizip)
+        required: false
+        default: "ghcr.io/bashizip"
 
 permissions:
   contents: read
@@ -30,6 +34,9 @@ env:
   # Images installed on kind. The chart defaults to its appVersion; until the
   # images of that version are published, the last release is installed.
   IMAGE_TAG: ${{ inputs.image_tag || '1.2.0' }}
+  # The chart defaults to ghcr.io/abadaplatform (releases after 1.2.0); the
+  # 1.2.0 images were published under ghcr.io/bashizip.
+  IMAGE_REGISTRY: ${{ inputs.image_registry || 'ghcr.io/bashizip' }}
 
 jobs:
   lint:
@@ -67,10 +74,21 @@ jobs:
         run: |
           kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.13.3/deploy/static/provider/kind/deploy.yaml
           kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=180s
+          # The rollout can finish before the admission webhook answers; a
+          # server-side dry run goes through the webhook, so retry until it does.
+          for attempt in $(seq 1 60); do
+            if kubectl create ingress webhook-probe -n default --class=nginx \
+                --rule="probe.invalid/=probe:80" --dry-run=server -o name >/dev/null 2>&1; then
+              echo "ingress-nginx admission webhook is ready"; break
+            fi
+            [[ "$attempt" == 60 ]] && { echo "ingress-nginx admission webhook not ready after 120s" >&2; exit 1; }
+            sleep 2
+          done
       - name: Install the chart with values-dev.yaml
         run: |
           helm install abada charts/abada -n abada --create-namespace \
             -f charts/abada/values-dev.yaml \
+            --set global.imageRegistry="$IMAGE_REGISTRY" \
             --set global.imageTag="$IMAGE_TAG" \
             --wait --timeout 15m
       - name: Studio, engine and sign-in through the ingress
