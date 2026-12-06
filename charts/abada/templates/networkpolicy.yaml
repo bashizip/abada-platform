@@ -1,0 +1,153 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- $np := .Values.networkPolicy -}}
+{{- $engine := dict "root" . "component" "engine" -}}
+{{- $studio := dict "root" . "component" "studio" -}}
+{{- $worker := dict "root" . "component" "agent-worker" -}}
+{{- $rustfs := dict "root" . "component" "rustfs" -}}
+{{- /* DNS to any cluster resolver. */ -}}
+{{- $dns := list (dict "ports" (list (dict "protocol" "UDP" "port" 53) (dict "protocol" "TCP" "port" 53))) -}}
+# Engine: accepts traffic only from the ingress (or Gateway), Studio and the
+# agent worker; egress limited to DNS, PostgreSQL, the object store, the OIDC
+# issuer and the model / MCP endpoints.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "abada.componentName" $engine }}
+  labels:
+    {{- include "abada.labels" $engine | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "abada.selectorLabels" $engine | nindent 6 }}
+  policyTypes:
+    - Ingress
+    {{- if $np.egress.restrict }}
+    - Egress
+    {{- end }}
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 5601
+      from:
+        - podSelector:
+            matchLabels:
+              {{- include "abada.selectorLabels" $studio | nindent 14 }}
+        - podSelector:
+            matchLabels:
+              {{- include "abada.selectorLabels" $worker | nindent 14 }}
+        {{- with $np.ingressFrom }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+  {{- if $np.egress.restrict }}
+  egress:
+    {{- toYaml $dns | nindent 4 }}
+    {{- include "abada.egressRule" $np.egress.database | nindent 4 }}
+    {{- if .Values.rustfs.enabled }}
+    - ports:
+        - protocol: TCP
+          port: 9000
+      to:
+        - podSelector:
+            matchLabels:
+              {{- include "abada.selectorLabels" $rustfs | nindent 14 }}
+    {{- else }}
+    {{- include "abada.egressRule" $np.egress.objectStore | nindent 4 }}
+    {{- end }}
+    {{- include "abada.egressRule" $np.egress.oidc | nindent 4 }}
+    {{- include "abada.egressRule" $np.egress.models | nindent 4 }}
+    {{- with $np.egress.extraRules }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+---
+# Studio: static files only; reached from the ingress, no egress needed.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "abada.componentName" $studio }}
+  labels:
+    {{- include "abada.labels" $studio | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "abada.selectorLabels" $studio | nindent 6 }}
+  policyTypes:
+    - Ingress
+    {{- if $np.egress.restrict }}
+    - Egress
+    {{- end }}
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 5605
+      {{- with $np.ingressFrom }}
+      from:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+  {{- if $np.egress.restrict }}
+  egress: []
+  {{- end }}
+{{- if .Values.agentWorker.enabled }}
+---
+# Agent worker: no inbound traffic; egress to the engine, the OIDC token
+# endpoint and the model / MCP endpoints.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "abada.componentName" $worker }}
+  labels:
+    {{- include "abada.labels" $worker | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "abada.selectorLabels" $worker | nindent 6 }}
+  policyTypes:
+    - Ingress
+    {{- if $np.egress.restrict }}
+    - Egress
+    {{- end }}
+  ingress: []
+  {{- if $np.egress.restrict }}
+  egress:
+    {{- toYaml $dns | nindent 4 }}
+    - ports:
+        - protocol: TCP
+          port: 5601
+      to:
+        - podSelector:
+            matchLabels:
+              {{- include "abada.selectorLabels" $engine | nindent 14 }}
+    {{- include "abada.egressRule" $np.egress.oidc | nindent 4 }}
+    {{- include "abada.egressRule" $np.egress.models | nindent 4 }}
+    {{- with $np.egress.extraRules }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+{{- end }}
+{{- if .Values.rustfs.enabled }}
+---
+# RustFS: only the engine reaches it; no egress.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "abada.componentName" $rustfs }}
+  labels:
+    {{- include "abada.labels" $rustfs | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "abada.selectorLabels" $rustfs | nindent 6 }}
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    - ports:
+        - protocol: TCP
+          port: 9000
+      from:
+        - podSelector:
+            matchLabels:
+              {{- include "abada.selectorLabels" $engine | nindent 14 }}
+  egress: []
+{{- end }}
+{{- end }}

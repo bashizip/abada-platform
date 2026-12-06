@@ -1,0 +1,47 @@
+# On-premises profile (OpenShift, Rancher, upstream Kubernetes).
+#
+# External PostgreSQL and OIDC provider; files in the in-cluster RustFS
+# StatefulSet; ingress-nginx with a cert-manager ClusterIssuer. Create the
+# Secrets first (see docs/operations/kubernetes.md), then:
+#
+#   helm install abada oci://ghcr.io/abadaplatform/charts/abada -n abada \
+#     -f values-onprem.yaml --set host=abada.example.com ...
+
+host: abada.example.com
+
+database:
+  url: jdbc:postgresql://postgres.example.internal:5432/abada_engine?sslmode=require
+  existingSecret: abada-database
+
+oidc:
+  issuerUri: https://auth.example.com/realms/abada
+
+files:
+  existingSecret: abada-files
+
+rustfs:
+  enabled: true
+  existingSecret: abada-files
+  persistence:
+    size: 50Gi
+
+ai:
+  encryptionKey:
+    existingSecret: abada-encryption
+
+agentWorker:
+  auth:
+    existingSecret: abada-agent-worker
+
+ingress:
+  className: nginx
+  tls:
+    secretName: abada-tls
+    certManager:
+      issuer: letsencrypt
+
+networkPolicy:
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx

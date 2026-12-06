@@ -1,0 +1,75 @@
+---
+title: Install on Kubernetes
+description: Install Abada on a Kubernetes cluster with the Helm chart, with external PostgreSQL and OIDC.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+The Helm chart `charts/abada` installs the engine, Studio and the Agent
+Worker on any Kubernetes cluster from version 1.29. It runs the same release
+images as the Docker Compose distribution, which stays the certified
+topology.
+
+<Aside type="caution">
+The chart is implemented and checked in CI, but not yet certified. Its
+release gate and the cloud reference cluster follow in the 1.3 line; see the
+[deployment support matrix](https://github.com/abadaplatform/abada-platform/blob/main/docs/reference/deployment-support.md).
+</Aside>
+
+You bring PostgreSQL, an OIDC provider and, unless you enable the in-cluster
+RustFS, an S3-compatible object store. Every credential comes from a
+Kubernetes Secret: the chart refuses a password written in its values.
+
+<Steps>
+
+1. Create the namespace and the Secrets: database password, object-store
+   keys, the encryption key for provider keys saved in Studio, and the Agent
+   Worker's client secret.
+
+   ```bash
+   kubectl create namespace abada
+   kubectl -n abada create secret generic abada-database --from-literal=password='…'
+   kubectl -n abada create secret generic abada-files \
+     --from-literal=access-key='…' --from-literal=secret-key='…' \
+     --from-literal=sse-master-key="$(openssl rand -base64 32)"
+   kubectl -n abada create secret generic abada-encryption \
+     --from-literal=encryption-key="$(openssl rand -base64 32)"
+   kubectl -n abada create secret generic abada-agent-worker --from-literal=client-secret='…'
+   ```
+
+2. Pick a profile: `values-onprem.yaml` (in-cluster RustFS, ingress-nginx and
+   cert-manager), `values-gke.yaml` (Cloud SQL, Cloud Storage, GKE Gateway) or
+   `values-eks.yaml` (RDS, S3, AWS Load Balancer Controller).
+
+3. Install, with your host, database URL and issuer:
+
+   ```bash
+   helm install abada oci://ghcr.io/abadaplatform/charts/abada --version 1.3.0 \
+     -n abada -f values-onprem.yaml \
+     --set host=abada.example.com \
+     --set database.url='jdbc:postgresql://db.example.internal:5432/abada_engine?sslmode=require' \
+     --set oidc.issuerUri=https://auth.example.com/realms/abada
+   ```
+
+4. Open `https://abada.example.com` and sign in. Studio is served at `/` and
+   the engine API at `/api` on the same host.
+
+</Steps>
+
+## Try it on kind
+
+`values-dev.yaml` adds an in-cluster PostgreSQL, Keycloak (users `alice` and
+`bob`, password = user name) and RustFS with fixed, public credentials. Use it
+only on your own machine.
+
+```bash
+kind create cluster --config charts/abada/ci/kind-config.yaml
+kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.13.3/deploy/static/provider/kind/deploy.yaml
+helm install abada charts/abada -n abada --create-namespace -f charts/abada/values-dev.yaml --wait
+```
+
+Then open `http://abada.localhost`.
+
+The operator reference, with every Secret key, the network policy and the
+profiles, is
+[docs/operations/kubernetes.md](https://github.com/abadaplatform/abada-platform/blob/main/docs/operations/kubernetes.md).

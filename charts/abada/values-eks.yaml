@@ -1,0 +1,51 @@
+# Amazon EKS profile.
+#
+# Amazon RDS for PostgreSQL, the customer's OIDC provider, Amazon S3 through
+# its S3-compatible endpoint (static keys until M7 C4 adds workload identity),
+# and the AWS Load Balancer Controller with an ACM certificate.
+
+host: abada.example.com
+
+database:
+  url: jdbc:postgresql://abada.abcdefghij.eu-west-1.rds.amazonaws.com:5432/abada_engine?sslmode=require
+  existingSecret: abada-database
+
+oidc:
+  issuerUri: https://auth.example.com/realms/abada
+
+files:
+  endpoint: https://s3.eu-west-1.amazonaws.com
+  region: eu-west-1
+  bucket: example-abada-files
+  existingSecret: abada-files
+
+ai:
+  encryptionKey:
+    existingSecret: abada-encryption
+
+agentWorker:
+  auth:
+    existingSecret: abada-agent-worker
+
+ingress:
+  className: alb
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:eu-west-1:123456789012:certificate/example
+  tls:
+    # TLS terminates at the ALB with the ACM certificate above.
+    enabled: false
+
+networkPolicy:
+  # The ALB sends traffic from the VPC to the pod IPs.
+  ingressFrom:
+    - ipBlock:
+        cidr: 10.0.0.0/16
+  egress:
+    database:
+      ports: [5432]
+      to:
+        - ipBlock:
+            cidr: 10.0.0.0/16

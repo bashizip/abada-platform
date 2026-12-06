@@ -1,0 +1,152 @@
+{{- $ctx := dict "root" . "component" "studio" -}}
+{{- $name := include "abada.componentName" $ctx -}}
+{{- $s := .Values.studio -}}
+{{- if $s.serviceAccount.create }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "abada.serviceAccountName" $ctx }}
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+  {{- with $s.serviceAccount.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+automountServiceAccountToken: {{ $s.serviceAccount.automountToken }}
+---
+{{- end }}
+# Studio runtime configuration, served as /config.js. The same document the
+# image entrypoint writes under Compose, rendered here so the pod keeps a
+# read-only root filesystem and needs no image rebuild.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-config
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+data:
+  config.js: |-
+    {{- include "abada.studioConfigJs" . | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "abada.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 5605
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+spec:
+  replicas: {{ $s.replicas }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "abada.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "abada.selectorLabels" $ctx | nindent 8 }}
+      annotations:
+        checksum/config: {{ include "abada.studioConfigJs" . | sha256sum | trunc 16 }}
+        {{- with $s.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      serviceAccountName: {{ include "abada.serviceAccountName" $ctx }}
+      automountServiceAccountToken: {{ $s.serviceAccount.automountToken }}
+      {{- include "abada.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "abada.podSecurityContext" . | nindent 8 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "abada.selectorLabels" $ctx | nindent 14 }}
+      containers:
+        - name: studio
+          image: {{ include "abada.image" (dict "root" . "image" $s.image) }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          # nginx runs as the pod's non-root user; config.js comes from the
+          # ConfigMap instead of the entrypoint.
+          command: ["nginx", "-g", "daemon off;"]
+          securityContext:
+            {{- include "abada.containerSecurityContext" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 5605
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 20
+          resources:
+            {{- toYaml $s.resources | nindent 12 }}
+          volumeMounts:
+            - name: config
+              mountPath: /usr/share/nginx/html/config.js
+              subPath: config.js
+              readOnly: true
+            - name: cache
+              mountPath: /var/cache/nginx
+            - name: tmp
+              mountPath: /tmp
+            - name: run
+              mountPath: /run
+      volumes:
+        - name: config
+          configMap:
+            name: {{ $name }}-config
+        - name: cache
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        - name: run
+          emptyDir: {}
+      {{- with $s.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $s.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $s.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- if and $s.podDisruptionBudget.enabled (gt (int $s.replicas) 1) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "abada.selectorLabels" $ctx | nindent 6 }}
+{{- end }}

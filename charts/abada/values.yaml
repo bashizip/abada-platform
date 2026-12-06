@@ -1,0 +1,326 @@
+# Default values for the Abada chart.
+#
+# Production defaults: PostgreSQL and the OIDC provider are external and
+# required, every credential comes from an existing Secret, and the values
+# schema (values.schema.json) rejects an install that is missing one of them or
+# that puts a password in values. See docs/operations/kubernetes.md.
+#
+# Profiles: values-onprem.yaml, values-gke.yaml, values-eks.yaml and
+# values-dev.yaml (kind only, never production).
+
+global:
+  # Registry and organisation that hold the release images.
+  imageRegistry: ghcr.io/abadaplatform
+  # Image tag for engine, Studio and agent worker. Empty means the chart's
+  # appVersion, which equals the release version.
+  imageTag: ""
+  imagePullPolicy: IfNotPresent
+  imagePullSecrets: []
+
+# Public host name of this installation. Studio is served at "/" and the
+# engine API at "/api" on the same host, so the browser needs no CORS.
+host: ""
+
+# Public scheme. "https" in production (TLS from cert-manager or an existing
+# Secret, see ingress.tls); "http" only for local clusters.
+scheme: https
+
+database:
+  # JDBC URL of the external PostgreSQL (15 or newer). Must not contain a
+  # password.
+  url: ""
+  # Secret holding the database credentials. Required.
+  existingSecret: ""
+  passwordKey: password
+  # Username: from the Secret when usernameKey is set, otherwise this value.
+  username: abada
+  usernameKey: ""
+
+oidc:
+  # Issuer of the access tokens the engine accepts (the "iss" claim).
+  # Required, e.g. https://auth.example.com/realms/abada.
+  issuerUri: ""
+  # Optional JWKS URL when the issuer's discovery document is not reachable
+  # from the cluster (for example an in-cluster service URL).
+  jwkSetUri: ""
+  # Audience required in API tokens.
+  audience: abada-frontend
+  # Studio sign-in (Keycloak-compatible client). When url and realm are empty
+  # they are derived from an issuer of the form <url>/realms/<realm>.
+  studio:
+    url: ""
+    realm: ""
+    clientId: abada-frontend
+  # Optional Keycloak admin API client for user and group administration in
+  # Studio. The client secret comes from an existing Secret.
+  keycloakAdmin:
+    enabled: false
+    url: ""
+    realm: ""
+    clientId: abada-admin-api
+    existingSecret: ""
+    clientSecretKey: client-secret
+
+# Process files: bytes in an S3-compatible object store, metadata in
+# PostgreSQL. Use the in-cluster RustFS (rustfs.enabled) or an external
+# endpoint.
+files:
+  # External S3-compatible endpoint. Ignored when rustfs.enabled is true.
+  endpoint: ""
+  region: us-east-1
+  bucket: abada-files
+  createBucket: true
+  serverSideEncryption: true
+  # TLS is required for an external endpoint. The in-cluster RustFS is reached
+  # over plain HTTP inside the namespace, guarded by the NetworkPolicy.
+  requireTls: true
+  # Secret holding the object-store access key and secret key. Required.
+  existingSecret: ""
+  accessKeyKey: access-key
+  secretKeyKey: secret-key
+  maxFileBytes: 10485760
+  maxTaskBytes: 52428800
+
+# In-cluster RustFS for on-premises clusters without an object store.
+rustfs:
+  enabled: false
+  image:
+    repository: rustfs/rustfs
+    tag: "1.0.3"
+  # Secret with the RustFS root credentials (the same keys as
+  # files.existingSecret, which the engine uses) and the server-side encryption
+  # master key. Keep the master key with your backups.
+  existingSecret: ""
+  accessKeyKey: access-key
+  secretKeyKey: secret-key
+  sseMasterKeyKey: sse-master-key
+  persistence:
+    size: 20Gi
+    storageClass: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
+# Model providers. Keys saved in Studio win; these are the environment
+# fallback served to the agent worker by the engine.
+ai:
+  # Secret whose keys are loaded as environment variables of the engine, for
+  # example ABADA_LLM_GEMINI_API_KEY or ABADA_LLM_OPENAI_API_KEY.
+  existingSecret: ""
+  # Secret holding ABADA_ENCRYPTION_KEY (openssl rand -base64 32), which
+  # encrypts provider keys saved in Studio. Strongly recommended: every engine
+  # replica must use the same key.
+  encryptionKey:
+    existingSecret: ""
+    key: encryption-key
+  # Non-secret provider settings (ABADA_LLM_PROVIDER, ABADA_LLM_MODEL, ...).
+  env: {}
+  allowedModels: "gemini-3.6-flash,gemini-3.7-flash,gemini-3.8-flash,deepseek/deepseek-v4-flash,gpt-5-mini"
+  modelDiscovery: true
+  priceCatalog:
+    enabled: true
+    url: https://openrouter.ai/api/v1/models
+
+engine:
+  image:
+    repository: abada-engine
+    tag: ""
+  replicas: 2
+  environment: production
+  insightEnabled: true
+  scriptsEnabled: false
+  telemetry:
+    enabled: false
+    otlpEndpoint: ""
+  # Extra non-secret environment variables (name: value).
+  env: {}
+  # Extra environment entries in Kubernetes form. A credential must use
+  # valueFrom.secretKeyRef: the schema rejects a plain value for a name that
+  # looks like a password, secret, token or key.
+  extraEnv: []
+  resources:
+    requests:
+      cpu: 500m
+      memory: 768Mi
+    limits:
+      cpu: "2"
+      memory: 2Gi
+  autoscaling:
+    enabled: true
+    minReplicas: 2
+    maxReplicas: 6
+    targetCPUUtilizationPercentage: 70
+    # Optional custom metric on pending work (needs a metrics adapter, for
+    # example prometheus-adapter, that serves it as a Pods metric).
+    pendingWork:
+      enabled: false
+      metricName: abada_pending_work
+      targetAverageValue: "20"
+  podDisruptionBudget:
+    enabled: true
+  topologySpread:
+    enabled: true
+  terminationGracePeriodSeconds: 60
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  serviceAccount:
+    create: true
+    name: ""
+    annotations: {}
+    # Mount the token only when workload identity needs it.
+    automountToken: false
+
+studio:
+  image:
+    repository: abada-studio
+    tag: ""
+  replicas: 2
+  starterWorkflowEnabled: false
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+  podDisruptionBudget:
+    enabled: true
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  serviceAccount:
+    create: true
+    name: ""
+    annotations: {}
+    automountToken: false
+
+agentWorker:
+  enabled: true
+  image:
+    repository: abada-agent-worker
+    tag: ""
+  replicas: 1
+  # How the worker authenticates to the engine: "oidc" (client credentials,
+  # recommended) or "token" (a static engine token).
+  auth:
+    mode: oidc
+    # Token endpoint; derived from oidc.issuerUri when empty.
+    tokenUrl: ""
+    clientId: abada-agent-worker
+    existingSecret: ""
+    clientSecretKey: client-secret
+    tokenKey: token
+  # Secret whose keys are loaded as environment variables of the worker
+  # (deprecated worker-side provider keys, ABADA_AGENT_LLM_API_KEY, ...).
+  # Provider keys normally come from the engine.
+  providerSecret: ""
+  maxTasks: 4
+  pollIntervalMs: 1000
+  lockDurationMs: 120000
+  maxTimeoutMs: 120000
+  env: {}
+  extraEnv: []
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi
+  autoscaling:
+    enabled: false
+    minReplicas: 1
+    maxReplicas: 4
+    targetCPUUtilizationPercentage: 70
+  podDisruptionBudget:
+    enabled: true
+  terminationGracePeriodSeconds: 150
+  podAnnotations: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+  serviceAccount:
+    create: true
+    name: ""
+    annotations: {}
+    automountToken: false
+
+ingress:
+  enabled: true
+  className: ""
+  annotations: {}
+  tls:
+    enabled: true
+    # Existing TLS Secret. When certManager.issuer is set, cert-manager creates
+    # it under this name.
+    secretName: ""
+    certManager:
+      # Name of a cert-manager Issuer or ClusterIssuer.
+      issuer: ""
+      kind: ClusterIssuer
+
+# Gateway API HTTPRoute, as an alternative to the Ingress. TLS is terminated by
+# the Gateway's listener.
+gatewayApi:
+  enabled: false
+  parentRefs: []
+  annotations: {}
+
+networkPolicy:
+  enabled: true
+  # Pods allowed to reach the engine and Studio from outside the release: the
+  # ingress controller or the Gateway. Each entry is a NetworkPolicy peer.
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels:
+          kubernetes.io/metadata.name: ingress-nginx
+  egress:
+    # Restrict egress to DNS and the listed destinations. Each list holds
+    # NetworkPolicy peers (ipBlock, namespaceSelector, podSelector); an empty
+    # list allows that port to any destination.
+    restrict: true
+    database:
+      ports: [5432]
+      to: []
+    objectStore:
+      ports: [443]
+      to: []
+    oidc:
+      ports: [443]
+      to: []
+    # Model providers and MCP servers (engine and agent worker).
+    models:
+      ports: [443]
+      to: []
+    # Additional raw egress rules for the engine and the worker.
+    extraRules: []
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+# In-cluster PostgreSQL, Keycloak and credentials for a local kind cluster.
+# NEVER enable in production: see values-dev.yaml.
+dev:
+  enabled: false
+  postgres:
+    image: postgres:15.13-alpine
+  keycloak:
+    image: quay.io/keycloak/keycloak:21.1.1

@@ -1,0 +1,161 @@
+{{- if .Values.agentWorker.enabled }}
+{{- $lctx := dict "root" . "component" "agent-worker" -}}
+{{- $name := include "abada.componentName" $lctx -}}
+{{- $w := .Values.agentWorker -}}
+{{- if $w.serviceAccount.create }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $w.serviceAccount.name | default $name }}
+  labels:
+    {{- include "abada.labels" $lctx | nindent 4 }}
+  {{- with $w.serviceAccount.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+automountServiceAccountToken: {{ $w.serviceAccount.automountToken }}
+---
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "abada.labels" $lctx | nindent 4 }}
+spec:
+  {{- if not $w.autoscaling.enabled }}
+  replicas: {{ $w.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  selector:
+    matchLabels:
+      {{- include "abada.selectorLabels" $lctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "abada.selectorLabels" $lctx | nindent 8 }}
+      {{- with $w.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ ternary ($w.serviceAccount.name | default $name) ($w.serviceAccount.name | default "default") $w.serviceAccount.create }}
+      automountServiceAccountToken: {{ $w.serviceAccount.automountToken }}
+      {{- include "abada.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "abada.podSecurityContext" . | nindent 8 }}
+      # Long enough for in-flight model calls (maxTimeoutMs) to finish.
+      terminationGracePeriodSeconds: {{ $w.terminationGracePeriodSeconds }}
+      containers:
+        - name: agent-worker
+          image: {{ include "abada.image" (dict "root" . "image" $w.image) }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          securityContext:
+            {{- include "abada.containerSecurityContext" . | nindent 12 }}
+          env:
+            - name: JAVA_TOOL_OPTIONS
+              value: "-Djava.net.preferIPv4Stack=true -XX:MaxRAMPercentage=75.0 -Djava.io.tmpdir=/tmp"
+            - name: ABADA_ENGINE_URL
+              value: {{ printf "http://%s:5601/api" (include "abada.componentName" (dict "root" . "component" "engine")) | quote }}
+            {{- if eq $w.auth.mode "oidc" }}
+            - name: ABADA_AGENT_OIDC_TOKEN_URL
+              value: {{ include "abada.agentTokenUrl" . | quote }}
+            - name: ABADA_AGENT_OIDC_CLIENT_ID
+              value: {{ $w.auth.clientId | quote }}
+            - name: ABADA_AGENT_OIDC_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $w.auth.existingSecret }}
+                  key: {{ $w.auth.clientSecretKey }}
+            {{- else }}
+            - name: ABADA_ENGINE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $w.auth.existingSecret }}
+                  key: {{ $w.auth.tokenKey }}
+            {{- end }}
+            - name: ABADA_AGENT_MAX_TASKS
+              value: {{ $w.maxTasks | quote }}
+            - name: ABADA_AGENT_POLL_INTERVAL_MS
+              value: {{ $w.pollIntervalMs | int64 | quote }}
+            - name: ABADA_AGENT_LOCK_DURATION_MS
+              value: {{ $w.lockDurationMs | int64 | quote }}
+            - name: ABADA_AGENT_MAX_TIMEOUT_MS
+              value: {{ $w.maxTimeoutMs | int64 | quote }}
+            {{- range $k, $v := $w.env }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+            {{- with $w.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with $w.providerSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ . }}
+          {{- end }}
+          # The worker has no HTTP port; PID 1 is the worker JVM.
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "kill -0 1"]
+            periodSeconds: 15
+            failureThreshold: 3
+          resources:
+            {{- toYaml $w.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      {{- with $w.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $w.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $w.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- if $w.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "abada.labels" $lctx | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $name }}
+  minReplicas: {{ $w.autoscaling.minReplicas }}
+  maxReplicas: {{ $w.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $w.autoscaling.targetCPUUtilizationPercentage }}
+{{- end }}
+{{- $min := ternary $w.autoscaling.minReplicas $w.replicas $w.autoscaling.enabled }}
+{{- if and $w.podDisruptionBudget.enabled (gt (int $min) 1) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "abada.labels" $lctx | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "abada.selectorLabels" $lctx | nindent 6 }}
+{{- end }}
+{{- end }}

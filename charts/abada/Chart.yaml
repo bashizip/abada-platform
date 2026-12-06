@@ -1,0 +1,22 @@
+apiVersion: v2
+name: abada
+description: >-
+  Abada, the self-hosted runtime for governed AI-driven business processes:
+  engine, Studio and the first-party agent worker on Kubernetes.
+type: application
+# Chart version and appVersion equal the Abada release version (M7 C1). Both
+# are set by the release; the images default to appVersion.
+version: 1.3.0
+appVersion: "1.3.0"
+kubeVersion: ">=1.29.0-0"
+license: AGPL-3.0-only
+home: https://github.com/abadaplatform/abada-platform
+sources:
+  - https://github.com/abadaplatform/abada-platform
+keywords:
+  - workflow
+  - bpm
+  - ai-agents
+  - governance
+annotations:
+  artifacthub.io/license: AGPL-3.0-only

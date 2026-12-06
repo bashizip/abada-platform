@@ -1,0 +1,84 @@
+{{- if .Values.dev.enabled }}
+{{- $ctx := dict "root" . "component" "dev-postgres" -}}
+# DEVELOPMENT ONLY: in-cluster PostgreSQL for kind. Production uses an
+# external PostgreSQL (database.url).
+apiVersion: v1
+kind: Service
+metadata:
+  name: abada-dev-postgres
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    {{- include "abada.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: abada-dev-postgres
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+spec:
+  serviceName: abada-dev-postgres
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "abada.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "abada.selectorLabels" $ctx | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: postgres
+          image: {{ .Values.dev.postgres.image }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: POSTGRES_DB
+              value: abada_engine
+            - name: POSTGRES_USER
+              value: abada
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: abada-dev-credentials
+                  key: password
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          ports:
+            - containerPort: 5432
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "abada", "-d", "abada_engine"]
+            periodSeconds: 5
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+            - name: run
+              mountPath: /var/run/postgresql
+      volumes:
+        - name: run
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 2Gi
+{{- end }}

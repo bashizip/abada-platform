@@ -1,0 +1,53 @@
+{{- if .Values.ingress.enabled }}
+{{- $ctx := dict "root" . "component" "ingress" -}}
+{{- $i := .Values.ingress -}}
+{{- $tlsSecret := $i.tls.secretName | default (printf "%s-tls" (include "abada.fullname" .)) -}}
+# One host: Studio at "/", the engine API at "/api".
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "abada.fullname" . }}
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+  {{- if or $i.annotations (and $i.tls.enabled $i.tls.certManager.issuer) }}
+  annotations:
+    {{- if and $i.tls.enabled $i.tls.certManager.issuer }}
+    {{- if eq $i.tls.certManager.kind "Issuer" }}
+    cert-manager.io/issuer: {{ $i.tls.certManager.issuer | quote }}
+    {{- else }}
+    cert-manager.io/cluster-issuer: {{ $i.tls.certManager.issuer | quote }}
+    {{- end }}
+    {{- end }}
+    {{- with $i.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+  {{- end }}
+spec:
+  {{- with $i.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- if $i.tls.enabled }}
+  tls:
+    - hosts:
+        - {{ .Values.host | quote }}
+      secretName: {{ $tlsSecret }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.host | quote }}
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "abada.componentName" (dict "root" . "component" "engine") }}
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "abada.componentName" (dict "root" . "component" "studio") }}
+                port:
+                  name: http
+{{- end }}

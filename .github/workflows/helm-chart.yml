@@ -1,0 +1,103 @@
+name: Helm chart
+
+# M7 C1: lint, schema and kubeconform checks for every values profile, then a
+# kind install with values-dev.yaml that must reach ready, serve Studio and
+# accept a signed-in user. The full Kubernetes release gate (end-to-end test,
+# pod-kill and rolling-upgrade scenarios) is M7 C3.
+on:
+  pull_request:
+    paths:
+      - "charts/**"
+      - ".github/workflows/helm-chart.yml"
+  push:
+    branches: [dev, main]
+    paths:
+      - "charts/**"
+      - ".github/workflows/helm-chart.yml"
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Release images to install on kind
+        required: false
+        default: "1.2.0"
+      image_registry:
+        description: Registry of those images (1.2.0 and earlier live under ghcr.io/bashizip)
+        required: false
+        default: "ghcr.io/bashizip"
+
+permissions:
+  contents: read
+
+env:
+  HELM_VERSION: v3.19.0
+  KUBECONFORM_VERSION: v0.7.0
+  # Images installed on kind. The chart defaults to its appVersion; until the
+  # images of that version are published, the last release is installed.
+  IMAGE_TAG: ${{ inputs.image_tag || '1.2.0' }}
+  # The chart defaults to ghcr.io/abadaplatform (releases after 1.2.0); the
+  # 1.2.0 images were published under ghcr.io/bashizip.
+  IMAGE_REGISTRY: ${{ inputs.image_registry || 'ghcr.io/bashizip' }}
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - name: Install kubeconform
+        run: |
+          curl -fsSL "https://github.com/yannh/kubeconform/releases/download/${KUBECONFORM_VERSION}/kubeconform-linux-amd64.tar.gz" \
+            | sudo tar xz -C /usr/local/bin kubeconform
+      - name: Schema is up to date
+        run: |
+          python3 charts/abada/ci/generate-schema.py
+          git diff --exit-code charts/abada/values.schema.json
+      - name: Lint, render, schema rejections and kubeconform
+        run: charts/abada/ci/schema-tests.sh
+
+  kind:
+    needs: lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: ${{ env.HELM_VERSION }}
+      - uses: helm/kind-action@v1
+        with:
+          cluster_name: abada
+          config: charts/abada/ci/kind-config.yaml
+      - name: Install ingress-nginx
+        run: |
+          kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/controller-v1.13.3/deploy/static/provider/kind/deploy.yaml
+          kubectl -n ingress-nginx rollout status deployment/ingress-nginx-controller --timeout=180s
+          # The rollout can finish before the admission webhook answers; a
+          # server-side dry run goes through the webhook, so retry until it does.
+          for attempt in $(seq 1 60); do
+            if kubectl create ingress webhook-probe -n default --class=nginx \
+                --rule="probe.invalid/=probe:80" --dry-run=server -o name >/dev/null 2>&1; then
+              echo "ingress-nginx admission webhook is ready"; break
+            fi
+            [[ "$attempt" == 60 ]] && { echo "ingress-nginx admission webhook not ready after 120s" >&2; exit 1; }
+            sleep 2
+          done
+      - name: Install the chart with values-dev.yaml
+        run: |
+          helm install abada charts/abada -n abada --create-namespace \
+            -f charts/abada/values-dev.yaml \
+            --set global.imageRegistry="$IMAGE_REGISTRY" \
+            --set global.imageTag="$IMAGE_TAG" \
+            --wait --timeout 15m
+      - name: Studio, engine and sign-in through the ingress
+        run: charts/abada/ci/kind-smoke.sh
+      - name: Diagnostics
+        if: always()
+        run: |
+          kubectl -n abada get pods,svc,ingress,networkpolicy,pdb,hpa -o wide || true
+          kubectl -n abada describe pods || true
+          for d in abada-engine abada-studio abada-agent-worker; do
+            echo "::group::logs $d"; kubectl -n abada logs deploy/$d --tail=200 || true; echo "::endgroup::"
+          done

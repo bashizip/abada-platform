@@ -1,0 +1,20 @@
+Abada {{ .Chart.AppVersion }} is installed in namespace {{ .Release.Namespace }}.
+
+  Studio:  {{ include "abada.origin" . }}/
+  API:     {{ include "abada.origin" . }}/api
+  Sign-in: {{ include "abada.studioOidcUrl" . }} (realm {{ include "abada.studioOidcRealm" . }}, client {{ .Values.oidc.studio.clientId }})
+{{- if .Values.dev.enabled }}
+
+  DEVELOPMENT PROFILE: in-cluster PostgreSQL, Keycloak and RustFS with fixed,
+  public credentials. Sign in as alice/alice or bob/bob. Never use this
+  profile for anything but a local cluster.
+{{- end }}
+
+Check the rollout:
+
+  kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
+  kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ include "abada.componentName" (dict "root" . "component" "engine") }}
+
+The engine migrates the database schema when it starts (Flyway); start a
+first install or an upgrade with all engine pods on the same version.
+Guide: https://github.com/abadaplatform/abada-platform/blob/main/docs/operations/kubernetes.md
