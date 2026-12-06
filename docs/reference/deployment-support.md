@@ -9,6 +9,7 @@
 | Production | External OIDC, direct JWT validation and RBAC | Bundled stack | Core + production + telemetry Compose | Configuration contract passes; reference-host signal smoke pending |
 | Production | External OIDC, direct JWT validation and RBAC | External OTLP | Core + production Compose and explicit endpoint | Configuration contract passes; external collector smoke pending |
 | Server (single VM) | Bundled Keycloak in production mode, direct JWT validation and RBAC | Disabled | Core + server Compose | Configuration contract and local end-to-end start pass; public reference host `demo.abadaplatform.com` (GCP): TLS, routing, OIDC, exposure and reboot checks pass 2026-09-28; Studio sign-in and agent run pending |
+| Kubernetes (Helm) | External OIDC, direct JWT validation and RBAC | Disabled or external OTLP | `charts/abada` Helm chart | Implemented, not certified: lint, schema, kubeconform and kind install in CI (M7 C1); certified after the C3 Kubernetes gate and the C8 reference cluster ([guide](../operations/kubernetes.md)) |
 | H2 convenience | Disabled or controlled local mode | Disabled | Engine process only | Not a certified platform topology |
 | Trusted proxy compatibility | Authenticating proxy headers | Independently configurable | Custom controlled deployment | Not part of the certified Compose family; engine must be unreachable except through the proxy |
 
@@ -19,7 +20,8 @@ release-certified one so documentation never broadens the current guarantee.
 `1.2.0` (the Studio experience release) is published as an evaluation release with the
 executable Compose configuration, preflight, archive and
 PostgreSQL/Testcontainers evidence. It does not claim a completed public-cloud
-production certification. Kubernetes (Helm) deployment, managed PostgreSQL and
+production certification. The Kubernetes (Helm) chart is implemented (M7 C1)
+but not certified; managed PostgreSQL and
 object stores, rolling upgrades, external-OIDC provider testing and
 supply-chain certification are scheduled in M7 of the
 [roadmap](../development/roadmap.md); until their evidence is recorded they are

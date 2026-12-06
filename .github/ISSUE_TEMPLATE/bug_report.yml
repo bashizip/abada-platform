@@ -37,7 +37,7 @@ body:
         - One-line installer
         - "./release/abada-platform up dev"
         - Production Compose
-        - Kubernetes (k8s/)
+        - Kubernetes (Helm chart)
         - Engine only (spring-boot:run)
         - Other
   - type: textarea

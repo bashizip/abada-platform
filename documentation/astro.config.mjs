@@ -100,6 +100,7 @@ export default defineConfig({
             { label: 'Production deployment', slug: 'user/production' },
             { label: 'Production identity', slug: 'user/identity' },
             { label: 'Single-VM server', slug: 'user/server' },
+            { label: 'Install on Kubernetes', slug: 'user/kubernetes' },
             { label: 'Telemetry', slug: 'user/telemetry' },
             { label: 'Privacy and the install report', slug: 'user/privacy' },
             { label: 'Scaling', slug: 'user/scaling' },
