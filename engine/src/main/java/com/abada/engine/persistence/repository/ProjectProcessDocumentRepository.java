@@ -17,5 +17,6 @@ public interface ProjectProcessDocumentRepository extends JpaRepository<ProjectP
             String projectId, ProjectProcessDocumentEntity.Status status);
     List<ProjectProcessDocumentEntity> findByProjectIdAndStatusAndFolderIdIn(
             String projectId, ProjectProcessDocumentEntity.Status status, Collection<String> folderIds);
+    List<ProjectProcessDocumentEntity> findByProjectIdOrderByProcessKeyAsc(String projectId);
     long countByProjectId(String projectId);
 }

@@ -167,6 +167,13 @@ real changes. Archived documents are exported only on request.
 **Not in scope.** Instances, history, Insight data, files uploaded in tasks
 (RustFS), credentials and settings: this is the source of the processes, not a backup.
 
+**Status.** Implemented on `dev` (contract: `docs/reference/project-folder.md`).
+The revision check across an export is a per-entry fingerprint in
+`abada.project.yaml`, deterministic on every installation; editing a form
+therefore also changes its fingerprint line in the manifest. The project's
+name and description are written for reference and not applied on import
+(renaming stays an owner action).
+
 **Acceptance.**
 - Export, import into an empty project, export again: the two folders are
   identical, byte for byte.

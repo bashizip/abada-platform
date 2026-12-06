@@ -197,6 +197,18 @@ types and fields it knows are exactly the ones the engine accepts.
 This endpoint never persists or deploys its candidate; Studio shows the nodes
 it added, changed or removed and requires an explicit Apply action.
 
+## Project folder export and import
+
+`GET /api/v1/projects/{projectId}/export` returns the project as a ZIP of its
+folder: process documents as `*.apl.yaml`, forms, resources and the
+`abada.project.yaml` manifest (`includeArchived=true` adds archived
+documents). `POST /api/v1/projects/{projectId}/import` takes such a ZIP as the
+request body (`MAINTAINER` or `OWNER`); `dryRun=true` reports the plan without
+writing. An entry changed both in Studio and in the folder since the export
+answers `409 CONCURRENT_MODIFICATION` with `details.conflicts`, and nothing is
+written. Import never deletes. Layout, manifest and rules:
+[`project-folder.md`](project-folder.md).
+
 ## Version history and rollback
 
 - `GET /api/v1/projects/{projectId}/processes/{key}/versions` lists versions newest
@@ -347,7 +359,8 @@ never written. A change the database holds is recorded in its own transaction,
 so a rolled-back change leaves no `SUCCESS` event; PostgreSQL refuses UPDATE,
 DELETE and TRUNCATE on the table. Actions: `user.create`, `user.update`,
 `user.group.assign`, `user.group.revoke`, `group.create`, `project.create`,
-`project.update`, `project.archive`, `project.restore`, `project.member.put`,
+`project.update`, `project.archive`, `project.restore`, `project.import`,
+`project.member.put`,
 `project.member.remove`, `project.worker.put`, `ai-provider.save`,
 `ai-provider.delete`, `tool-credential.save`, `tool-credential.delete`,
 `evidence-policy.update`, `file-policy.update`, `insight-policy.update`,
