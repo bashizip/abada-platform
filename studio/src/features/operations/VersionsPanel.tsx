@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronRight, History, Loader2, Undo2 } from 'lucide-react';
-import { DefinitionVersionDTO, EngineAPI, VersionDiffDTO } from '@/api/engine';
+import { ChevronDown, ChevronRight, GitCommitHorizontal, History, Loader2, Undo2 } from 'lucide-react';
+import { DefinitionVersionDTO, DeploymentSourceDTO, EngineAPI, VersionDiffDTO } from '@/api/engine';
 import { formatWhen } from '@/lib/run/instanceFormat';
+import { commitUrl } from '@/lib/git/commitUrl';
 
 const ORIGIN: Record<DefinitionVersionDTO['origin'], string> = {
   DEPLOY: 'Deployed', ROLLBACK: 'Rolled back', INSIGHT: 'Adopted from Insight',
@@ -105,6 +106,7 @@ export const VersionsPanel: React.FC<VersionsPanelProps> = ({
                 <span>{ORIGIN[version.origin]}{version.rollbackOf ? ` v${version.rollbackOf}` : ''}</span>
                 <span className="text-sand">{version.deployedBy ?? 'unknown'} · {formatWhen(version.createdAt)}</span>
                 <span className="text-sand">{version.runningInstances} running</span>
+                {version.source && <SourceCommit source={version.source} />}
                 {version.comment && <span className="italic text-sand">“{version.comment}”</span>}
                 {!version.current && (
                   <span className="ml-auto flex gap-2">
@@ -161,3 +163,19 @@ export const VersionsPanel: React.FC<VersionsPanelProps> = ({
     </section>
   );
 };
+
+/** The commit a version was deployed from, shortened, with its ref and a link when the repository has a web URL. */
+function SourceCommit({ source }: { source: DeploymentSourceDTO }) {
+  const short = source.commit.slice(0, 7);
+  const title = [source.repository, source.ref, source.commit].filter(Boolean).join(' · ');
+  const url = commitUrl(source.repository, source.commit);
+  return (
+    <span className="inline-flex items-center gap-1 text-sand" title={title} aria-label={`Deployed from commit ${source.commit}`}>
+      <GitCommitHorizontal className="h-3 w-3" />
+      {url
+        ? <a href={url} target="_blank" rel="noreferrer noopener" className="font-mono text-amethyst hover:underline">{short}</a>
+        : <span className="font-mono">{short}</span>}
+      {source.ref && <span>on {source.ref.replace(/^refs\/(heads|tags)\//, '')}</span>}
+    </span>
+  );
+}

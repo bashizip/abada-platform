@@ -4,6 +4,8 @@ import com.abada.engine.context.UserContextProvider;
 import com.abada.engine.core.AbadaEngine;
 import com.abada.engine.core.ProcessInstance;
 import com.abada.engine.core.IdempotencyService;
+import com.abada.engine.core.versioning.DefinitionVersionService;
+import com.abada.engine.core.versioning.DeploymentSource;
 import com.abada.engine.dto.Mapper;
 import com.abada.engine.dto.DeploymentResponse;
 import com.abada.engine.dto.ProcessActionResponse;
@@ -72,21 +74,34 @@ public class ProcessController {
             @RequestParam(required = false) String profiles,
             @RequestParam(defaultValue = "false") boolean strict,
             @RequestParam(defaultValue = "false") boolean rejectVendorExtensions,
+            @RequestParam(required = false) String sourceRepository,
+            @RequestParam(required = false) String sourceRef,
+            @RequestParam(required = false) String sourceCommit,
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) throws IOException {
         List<String> selectedProfiles = profiles == null || profiles.isBlank() ? CompatibilityProfiles.DEFAULT
                 : java.util.Arrays.stream(profiles.split(",")).map(String::trim).filter(value -> !value.isEmpty()).toList();
+        // G2: optional Git source, validated before anything is parsed or written.
+        DeploymentSource gitSource = DeploymentSource.of(sourceRepository, sourceRef, sourceCommit);
         byte[] source = file.getBytes();
-        Map<String, Object> request = Map.of("source", source, "profiles", selectedProfiles,
-                "strict", strict, "rejectVendorExtensions", rejectVendorExtensions);
+        Map<String, Object> request = new java.util.LinkedHashMap<>(Map.of("source", source,
+                "profiles", selectedProfiles, "strict", strict, "rejectVendorExtensions", rejectVendorExtensions));
+        if (gitSource != null) {
+            // Only when given, so an idempotency key reused without source fields matches as before.
+            request.put("gitSource", gitSource);
+        }
         return ResponseEntity.ok(idempotencyService.execute(idempotencyKey, "process.deploy", request,
                 new TypeReference<DeploymentResponse>() {}, () -> {
-            ProcessDefinitionEntity deployed = engine.deploy(new ByteArrayInputStream(source),
-                    new BpmnParseOptions(selectedProfiles, rejectVendorExtensions, strict));
+            ProcessDefinitionEntity deployed = engine.deploy(ProjectConstants.DEFAULT_PROJECT_ID,
+                    new ByteArrayInputStream(source),
+                    new BpmnParseOptions(selectedProfiles, rejectVendorExtensions, strict), gitSource);
             // execute() is the deployment's transaction, with or without an idempotency key.
             audit.recordSuccess(com.abada.engine.audit.AdminAuditActions.PROCESS_DEPLOY,
                     com.abada.engine.audit.AdminAuditActions.TARGET_PROCESS, deployed.getProcessKey(),
                     deployed.getProjectId(), com.abada.engine.audit.AdminAuditDetails.create()
-                            .put("version", deployed.getVersion()).put("deploymentId", deployed.getDeploymentId()));
+                            .put("version", deployed.getVersion()).put("deploymentId", deployed.getDeploymentId())
+                            .put("sourceRepository", deployed.getSourceRepository())
+                            .put("sourceRef", deployed.getSourceRef())
+                            .put("sourceCommit", deployed.getSourceCommit()));
             return deploymentResponse(deployed);
         }));
     }
@@ -97,7 +112,8 @@ public class ProcessController {
                     new TypeReference<>() {});
             return new DeploymentResponse("Deployed", deployed.getProcessKey(), deployed.getDeploymentId(),
                     deployed.getVersion(), deployed.getDefinitionFormatVersion(), deployed.getSchemaType(),
-                    List.of(deployed.getCompatibilityProfiles().split(",")), compatibilityReport);
+                    List.of(deployed.getCompatibilityProfiles().split(",")), compatibilityReport,
+                    DefinitionVersionService.sourceOf(deployed));
         } catch (IOException exception) {
             throw new IllegalStateException("Stored compatibility report is invalid", exception);
         }

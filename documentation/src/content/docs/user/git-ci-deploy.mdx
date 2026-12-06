@@ -1,0 +1,147 @@
+---
+title: Deploy from Git with CI
+description: Validate APL processes on every push and deploy them from your main branch, with each version traced to its Git commit.
+---
+
+import { Aside, Steps } from '@astrojs/starlight/components';
+
+Keep your `.apl.yaml` processes in a Git repository, have CI validate every
+change, and deploy from the main branch. Each version the engine creates
+records the commit SHA, the ref and the repository it came from, and Studio
+shows that commit next to the version.
+
+This is opt-in. Deploying from Studio or with a plain
+`POST /api/v1/processes/deploy` works as before, and Abada itself never
+talks to your Git server: CI sends the commit it built from.
+
+## What gets recorded
+
+| Where | What you see |
+| --- | --- |
+| Studio, **Versions & rollback** | The short SHA and branch of each version deployed from CI, linked to the commit page when the repository URL is HTTPS (GitHub, GitLab, Gitea and Forgejo) |
+| Admin audit (`process.deploy`) | `sourceRepository`, `sourceRef`, `sourceCommit` next to the version and deployment id |
+| API | `source: { repository, ref, commit }` on the deployment response and on `GET /api/v1/projects/{projectId}/processes/{processKey}/versions` |
+
+A commit that does not change a process does not create a version: the
+current version keeps the commit it was first deployed from.
+
+## The recipe
+
+The script [`scripts/ci/abada-git-deploy.sh`](https://github.com/abadaplatform/abada-platform/blob/dev/scripts/ci/abada-git-deploy.sh)
+needs only `bash`, `curl`, `jq` and `git`. Copy it into your repository (for
+example as `ci/abada-git-deploy.sh`).
+
+<Steps>
+
+1. `abada-git-deploy.sh validate` sends every tracked `*.apl.yaml` file to
+   `POST /api/v1/apl/validate` and fails on the first error, with the code
+   and path of each issue as a CI annotation. Run it on every push and merge
+   request.
+
+2. `abada-git-deploy.sh deploy` validates every file first and deploys
+   nothing if one is invalid. It then deploys the files in path order with
+   `POST /api/v1/processes/deploy`, sending `sourceCommit`, `sourceRef` and
+   `sourceRepository`, and an `Idempotency-Key` built from the commit and the
+   file, so a re-run job does not deploy twice. Run it on the main branch
+   only.
+
+</Steps>
+
+It reads these variables:
+
+| Variable | Meaning |
+| --- | --- |
+| `ABADA_URL` | Engine API base URL, including `/api`, for example `https://abada.example.com/api` |
+| `ABADA_TOKEN` | An OIDC access token with the `process:deploy` scope or the deployer role (validation needs any signed-in identity) |
+| `ABADA_SOURCE_COMMIT`, `ABADA_SOURCE_REF`, `ABADA_SOURCE_REPOSITORY` | Optional overrides. By default the script uses the GitHub Actions or GitLab CI variables, then `git` |
+
+<Aside type="caution">
+Give `sourceRepository` without credentials. The engine refuses a URL such as
+`https://token@github.com/...` so that no token is ever stored with a
+version.
+</Aside>
+
+Processes are deployed to the default project. Linking a project to a
+repository, with Studio editing turned off for it, is the next step of the
+Git track (G3).
+
+## GitHub Actions
+
+```yaml
+name: Abada processes
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  abada:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get a deployer token
+        id: token
+        run: |
+          token=$(curl -sf -d grant_type=client_credentials \
+            -d client_id="$CLIENT_ID" -d client_secret="$CLIENT_SECRET" \
+            "$TOKEN_URL" | jq -r .access_token)
+          echo "::add-mask::$token"
+          echo "value=$token" >> "$GITHUB_OUTPUT"
+        env:
+          TOKEN_URL: ${{ vars.ABADA_TOKEN_URL }}
+          CLIENT_ID: ${{ vars.ABADA_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.ABADA_CLIENT_SECRET }}
+      - name: Validate
+        run: ci/abada-git-deploy.sh validate
+        env:
+          ABADA_URL: ${{ vars.ABADA_URL }}
+          ABADA_TOKEN: ${{ steps.token.outputs.value }}
+      - name: Deploy
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: ci/abada-git-deploy.sh deploy
+        env:
+          ABADA_URL: ${{ vars.ABADA_URL }}
+          ABADA_TOKEN: ${{ steps.token.outputs.value }}
+```
+
+## GitLab CI
+
+```yaml
+stages: [validate, deploy]
+
+.abada:
+  image: alpine:3.22
+  before_script:
+    - apk add --no-cache bash curl jq git
+    - >
+      export ABADA_TOKEN=$(curl -sf -d grant_type=client_credentials
+      -d client_id="$ABADA_CLIENT_ID" -d client_secret="$ABADA_CLIENT_SECRET"
+      "$ABADA_TOKEN_URL" | jq -r .access_token)
+
+validate:
+  extends: .abada
+  stage: validate
+  script:
+    - ci/abada-git-deploy.sh validate
+
+deploy:
+  extends: .abada
+  stage: deploy
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - ci/abada-git-deploy.sh deploy
+```
+
+Store `ABADA_CLIENT_SECRET` as a masked, protected CI/CD variable. The same
+jobs work with a self-hosted GitLab, Gitea or Forgejo runner: only the
+engine URL must be reachable from the runner.
+
+## How it is tested
+
+The repository's `Git deploy recipe` workflow starts a real engine on
+PostgreSQL, builds a throwaway Git repository and runs
+[`scripts/ci/test-git-deploy-recipe.sh`](https://github.com/abadaplatform/abada-platform/blob/dev/scripts/ci/test-git-deploy-recipe.sh):
+first deploy with its SHA, an unchanged process across a new commit, a
+changed process as a new version with the new SHA, an invalid file that
+stops the whole deployment, and the audit event.

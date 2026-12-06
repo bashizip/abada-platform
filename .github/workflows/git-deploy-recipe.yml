@@ -1,0 +1,80 @@
+# G2: runs the documented Git CI recipe (scripts/ci/abada-git-deploy.sh) against a real engine on PostgreSQL.
+name: Git deploy recipe
+
+on:
+  pull_request:
+    branches: ["dev", "main"]
+    paths:
+      - "engine/**"
+      - "scripts/ci/**"
+      - ".github/workflows/git-deploy-recipe.yml"
+  push:
+    branches: ["dev"]
+    paths:
+      - "engine/**"
+      - "scripts/ci/**"
+      - ".github/workflows/git-deploy-recipe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  recipe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: abada
+          POSTGRES_USER: abada
+          POSTGRES_PASSWORD: abada
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U abada -d abada"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: temurin
+          cache: maven
+      - name: Build the engine
+        working-directory: engine
+        run: ./mvnw -q -DskipTests package
+      - name: Start the engine on PostgreSQL
+        working-directory: engine
+        env:
+          SPRING_PROFILES_ACTIVE: dev
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/abada
+          SPRING_DATASOURCE_USERNAME: abada
+          SPRING_DATASOURCE_PASSWORD: abada
+          SPRING_DATASOURCE_DRIVER_CLASS_NAME: org.postgresql.Driver
+          SPRING_JPA_DATABASE_PLATFORM: org.hibernate.dialect.PostgreSQLDialect
+          SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+          ABADA_SECURITY_MODE: proxy
+          SERVER_PORT: "5601"
+        run: |
+          nohup java -jar target/abada-engine-*.jar > "$RUNNER_TEMP/engine.log" 2>&1 &
+          for attempt in $(seq 1 90); do
+            if curl -sf http://localhost:5601/api/v1/info > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          tail -n 200 "$RUNNER_TEMP/engine.log"
+          exit 1
+      - name: Run the recipe check
+        env:
+          ABADA_URL: http://localhost:5601/api
+          # Trusted-proxy identity of a deployer, as an OIDC token would carry in production.
+          ABADA_HEADERS: |
+            X-Auth-Request-User: ci-deployer
+            X-Auth-Request-Groups: abada-admin
+        run: scripts/ci/test-git-deploy-recipe.sh
+      - name: Engine log
+        if: failure()
+        run: tail -n 300 "$RUNNER_TEMP/engine.log"

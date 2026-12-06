@@ -85,6 +85,25 @@ public class ProcessDefinitionEntity {
     @Column(name = "deploy_comment")
     private String deployComment;
 
+    /** Git repository the version was deployed from (G2, V47); null when the deployer gave none. */
+    @Column(name = "source_repository", length = 500)
+    private String sourceRepository;
+
+    /** Git ref (branch or tag) the version was deployed from (G2, V47). */
+    @Column(name = "source_ref", length = 255)
+    private String sourceRef;
+
+    /** Git commit SHA the version was deployed from (G2, V47), lowercase hex. */
+    @Column(name = "source_commit", length = 64)
+    private String sourceCommit;
+
+    public String getSourceRepository() { return sourceRepository; }
+    public void setSourceRepository(String value) { this.sourceRepository = value; }
+    public String getSourceRef() { return sourceRef; }
+    public void setSourceRef(String value) { this.sourceRef = value; }
+    public String getSourceCommit() { return sourceCommit; }
+    public void setSourceCommit(String value) { this.sourceCommit = value; }
+
     public Integer getRollbackOf() { return rollbackOf; }
     public void setRollbackOf(Integer value) { this.rollbackOf = value; }
     public String getDeployedBy() { return deployedBy; }

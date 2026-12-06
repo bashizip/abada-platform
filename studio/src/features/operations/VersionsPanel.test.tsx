@@ -2,6 +2,7 @@ import React, { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DefinitionVersionDTO } from '@/api/engine';
 import { buttons, byLabel, click, render, type } from '@/test/render';
+import { commitUrl } from '@/lib/git/commitUrl';
 import { VersionsPanel } from './VersionsPanel';
 
 const api = vi.hoisted(() => ({ getVersions: vi.fn(), getVersionDiff: vi.fn(), rollbackProcess: vi.fn() }));
@@ -59,5 +60,32 @@ describe('versions panel', () => {
     await settle();
     expect(api.getVersionDiff).toHaveBeenCalledWith('p', 'loan', 1, 2);
     expect(byLabel(container, 'Source diff').textContent).toContain('+b');
+  });
+
+  it('shows the commit a version was deployed from, linked when the repository has a web URL', async () => {
+    api.getVersions.mockResolvedValue([
+      version({ version: 2, deploymentId: 'd2', current: true,
+        source: { repository: 'https://github.com/acme/loans.git', ref: 'refs/heads/main',
+          commit: '0123456789abcdef0123456789abcdef01234567' } }),
+      version({ version: 1 }),
+    ]);
+    const container = render(<VersionsPanel projectId="p" processKeys={['loan']} canRollBack={false} />);
+    click(button(container, 'Versions and rollback')!);
+    await settle();
+    expect(container.textContent).toContain('0123456');
+    expect(container.textContent).toContain('on main');
+    const link = container.querySelector('a[href]') as HTMLAnchorElement;
+    expect(link.getAttribute('href')).toBe('https://github.com/acme/loans/commit/0123456789abcdef0123456789abcdef01234567');
+    // A version deployed without a source shows nothing new.
+    expect(container.querySelectorAll('[aria-label^="Deployed from commit"]')).toHaveLength(1);
+  });
+});
+
+describe('commit links', () => {
+  it('links only HTTPS repositories', () => {
+    expect(commitUrl('https://gitlab.example.com/team/app', 'abc1234')).toBe('https://gitlab.example.com/team/app/commit/abc1234');
+    expect(commitUrl('git@github.com:acme/loans.git', 'abc1234')).toBeNull();
+    expect(commitUrl('http://git.local/acme/loans', 'abc1234')).toBeNull();
+    expect(commitUrl(null, 'abc1234')).toBeNull();
   });
 });

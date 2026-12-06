@@ -69,6 +69,7 @@ export default defineConfig({
             { label: 'Author processes in APL', slug: 'user/authoring' },
             { label: 'Loops, routes and review decisions', slug: 'user/process-patterns' },
             { label: 'Agent nodes and the Agent Worker', slug: 'user/agent-worker' },
+            { label: 'Deploy from Git with CI', slug: 'user/git-ci-deploy' },
           ],
         },
         {

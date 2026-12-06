@@ -28,7 +28,7 @@ in 1.3.0, and the public launch (r/java, Show HN, planned around FOSDEM
 
 The three tracks run in parallel. G1 comes first in Git sync because G2 and
 the export of Entity Types (B1) build on it; Kubernetes depends on neither.
-G2 and B2 both add a Flyway migration: the first one merged takes `V45`.
+Migration numbers: B1 takes `V45`, B2 `V46` and G2 `V47`.
 
 | Week (2026–2027) | Git sync | Business Entities | Kubernetes |
 | --- | --- | --- | --- |
@@ -186,7 +186,7 @@ copy and a Studio hosted anywhere in sync through Git.
 
 - [ ] N1 (after the launch) Office and text files as agent input: S15 extended beyond images and PDF. Text formats (CSV, TXT, JSON, Markdown) sent as text; Excel converted to structured text per sheet; Word converted to PDF or text; the conversion runs on the installation's own infrastructure, never at the model provider; the evidence keeps the sha256 of the original file and of the converted content; typed errors for an unsupported format or a conversion over its limits
 - [ ] G1 Git sync, step 1 (opt-in): export a project as its Studio tree (`processes/*.apl.yaml`, `forms/*.json` from the Form Designer, `resources/`, `media/`, `agents/`, `tests/`) plus `abada.project.yaml`, and import it through the existing revisions; no secret exported; deterministic serialisation, byte-identical round trip; no schema change — [spec](m6-task-specs.md#g--git-sync-opt-in-additive)
-- [ ] G2 Git sync, step 2: optional repository, ref and commit SHA recorded on each deployed definition version and shown in Studio and the audit; CI recipe for GitHub Actions and GitLab CI using `POST /v1/apl/validate`
+- [x] G2 Git sync, step 2: optional repository, ref and commit SHA recorded on each deployed definition version and shown in Studio and the audit; CI recipe for GitHub Actions and GitLab CI using `POST /v1/apl/validate`
 - [ ] G3 Git sync, step 3: per-project Git-managed mode, off by default: pull from a linked branch (webhook or schedule), deploy with the SHA, that project read-only in Studio; E16 rollback kept with drift shown; any Git server, offline included
 - [ ] G4 Git sync, step 4 (after the launch): two-way sync between a local project and Studio: commit from Studio to a branch and open a pull or merge request; a local authoring tool (for example a VS Code extension) on the same layout
 

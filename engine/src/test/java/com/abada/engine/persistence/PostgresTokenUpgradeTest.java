@@ -127,7 +127,8 @@ class PostgresTokenUpgradeTest {
             statement.execute("drop table replay_cases");
             statement.execute("drop table replay_runs");
             statement.execute("drop table process_start_inputs");
-            for (String column : List.of("rollback_of", "deployed_by", "deploy_comment")) {
+            for (String column : List.of("rollback_of", "deployed_by", "deploy_comment",
+                    "source_repository", "source_ref", "source_commit")) {
                 statement.execute("alter table process_definitions drop column " + column);
             }
             statement.execute("drop table insight_agent_facts");
@@ -178,7 +179,7 @@ class PostgresTokenUpgradeTest {
             for (String table : List.of("tasks", "external_tasks", "jobs", "event_subscriptions")) {
                 statement.execute("alter table " + table + " drop column token_id");
             }
-            statement.execute("delete from flyway_schema_history where version in ('23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44')");
+            statement.execute("delete from flyway_schema_history where version in ('23', '24', '25', '26', '27', '28', '29', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '40', '41', '42', '43', '44', '47')");
             legacyState(statement, joinId, "b", "[\"b\"]", "{\"join\":2}", "{\"join\":[\"a\"]}");
             legacyState(statement, raceId, "race_e0", "[\"race_e0\",\"race_e1\"]", "{}", "{}");
             legacyState(statement, reviewId, "review", "[\"review\"]", "{}", "{}");

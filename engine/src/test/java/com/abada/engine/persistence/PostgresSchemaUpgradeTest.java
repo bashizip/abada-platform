@@ -21,7 +21,7 @@ class PostgresSchemaUpgradeTest {
             .withPassword("abada");
 
     @ParameterizedTest(name = "upgrades schema v{0} to latest")
-    @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43})
+    @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44})
     void upgradesEveryPreviouslyPublishedSchemaVersion(int sourceVersion) throws Exception {
         String schema = "upgrade_from_v" + sourceVersion;
         Flyway.configure()
@@ -38,7 +38,7 @@ class PostgresSchemaUpgradeTest {
                 .load();
         assertThat(latest.migrate().success).isTrue();
         assertThat(latest.validateWithResult().validationSuccessful).isTrue();
-        assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("44");
+        assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("47");
         try (var connection = DriverManager.getConnection(
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
              var triggers = connection.prepareStatement("select count(*) from information_schema.triggers"
@@ -161,6 +161,58 @@ class PostgresSchemaUpgradeTest {
                 assertThat(result.next()).isTrue();
                 assertThat(result.getInt(1)).isEqualTo(6);
             }
+        }
+    }
+
+    /** G2: versions deployed before V47 keep working and have no Git source; nothing is back-filled. */
+    @org.junit.jupiter.api.Test
+    void existingVersionsUpgradeWithoutAGitSource() throws Exception {
+        String schema = "g2_existing_versions";
+        Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .schemas(schema).createSchemas(true).target(MigrationVersion.fromVersion("44")).load().migrate();
+        try (var connection = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())) {
+            // Fill every mandatory column of the 1.2.0 table, whatever it is, so the row is a valid old version.
+            java.util.List<String> names = new java.util.ArrayList<>();
+            java.util.List<String> values = new java.util.ArrayList<>();
+            try (var mandatory = connection.prepareStatement("select column_name, data_type from"
+                    + " information_schema.columns where table_schema = ? and table_name = 'process_definitions'"
+                    + " and is_nullable = 'NO' and column_default is null")) {
+                mandatory.setString(1, schema);
+                try (var result = mandatory.executeQuery()) {
+                    while (result.next()) {
+                        String type = result.getString("data_type");
+                        names.add(result.getString("column_name"));
+                        if (result.getString("column_name").equals("project_id")) {
+                            values.add("'" + com.abada.engine.project.ProjectConstants.DEFAULT_PROJECT_ID + "'");
+                            continue;
+                        }
+                        values.add(type.contains("int") || type.equals("numeric") ? "1"
+                                : type.equals("boolean") ? "false"
+                                : type.startsWith("timestamp") ? "now()"
+                                : "'v1-" + result.getString("column_name") + "'");
+                    }
+                }
+            }
+            try (var insert = connection.createStatement()) {
+                assertThat(insert.executeUpdate("insert into " + schema + ".process_definitions ("
+                        + String.join(", ", names) + ") values (" + String.join(", ", values) + ")")).isEqualTo(1);
+            }
+        }
+
+        Flyway.configure().dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .schemas(schema).load().migrate();
+
+        try (var connection = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             var statement = connection.prepareStatement("select source_repository, source_ref, source_commit"
+                     + " from " + schema + ".process_definitions");
+             var result = statement.executeQuery()) {
+            assertThat(result.next()).isTrue();
+            assertThat(result.getString("source_repository")).isNull();
+            assertThat(result.getString("source_ref")).isNull();
+            assertThat(result.getString("source_commit")).isNull();
+            assertThat(result.next()).isFalse();
         }
     }
 
@@ -334,6 +386,13 @@ class PostgresSchemaUpgradeTest {
                     "redacted", "purge_after", "purged_at"}) {
                 try (var columns = metadata.getColumns(null, schema, "process_start_inputs", column)) {
                     assertThat(columns.next()).as("process_start_inputs." + column).isTrue();
+                }
+            }
+            // V47 (G2): the Git repository, ref and commit a version was deployed from, nullable.
+            for (String column : new String[] {"source_repository", "source_ref", "source_commit"}) {
+                try (var columns = metadata.getColumns(null, schema, "process_definitions", column)) {
+                    assertThat(columns.next()).as("process_definitions." + column).isTrue();
+                    assertThat(columns.getString("IS_NULLABLE")).as(column).isEqualTo("YES");
                 }
             }
             // V35: who deployed a version and the version a rollback restores.
