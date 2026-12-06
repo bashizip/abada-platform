@@ -1,0 +1,111 @@
+{{- if .Values.rustfs.enabled }}
+{{- $ctx := dict "root" . "component" "rustfs" -}}
+{{- $name := include "abada.componentName" $ctx -}}
+{{- $r := .Values.rustfs -}}
+# In-cluster RustFS for on-premises clusters. Only the engine reaches it (see
+# the NetworkPolicy); its console is off and it is not exposed.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "abada.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: s3
+      port: 9000
+      targetPort: s3
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+spec:
+  serviceName: {{ $name }}
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "abada.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "abada.selectorLabels" $ctx | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "abada.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "abada.podSecurityContext" . | nindent 8 }}
+      containers:
+        - name: rustfs
+          image: {{ printf "%s:%s" $r.image.repository $r.image.tag }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          args: ["/data"]
+          securityContext:
+            {{- include "abada.containerSecurityContext" . | nindent 12 }}
+          env:
+            - name: RUSTFS_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $r.existingSecret }}
+                  key: {{ $r.accessKeyKey }}
+            - name: RUSTFS_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $r.existingSecret }}
+                  key: {{ $r.secretKeyKey }}
+            - name: RUSTFS_SSE_S3_MASTER_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $r.existingSecret }}
+                  key: {{ $r.sseMasterKeyKey }}
+            - name: RUSTFS_CONSOLE_ENABLE
+              value: "false"
+            - name: RUSTFS_OBS_LOGGER_LEVEL
+              value: warn
+          ports:
+            - name: s3
+              containerPort: 9000
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: s3
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: s3
+            periodSeconds: 20
+            failureThreshold: 6
+          resources:
+            {{- toYaml $r.resources | nindent 12 }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+            - name: logs
+              mountPath: /logs
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: logs
+          emptyDir: {}
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        {{- with $r.persistence.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ $r.persistence.size }}
+{{- end }}

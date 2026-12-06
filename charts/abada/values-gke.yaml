@@ -1,0 +1,68 @@
+# Google Kubernetes Engine profile (Autopilot or Standard).
+#
+# Cloud SQL for PostgreSQL (private IP), the customer's OIDC provider, an
+# S3-compatible endpoint for files (GCS interoperability with HMAC keys until
+# M7 C4 adds the native adapter), and the GKE Gateway controller with a
+# Google-managed certificate on the Gateway.
+
+host: abada.example.com
+
+database:
+  url: jdbc:postgresql://10.0.0.3:5432/abada_engine?sslmode=require
+  existingSecret: abada-database
+
+oidc:
+  issuerUri: https://auth.example.com/realms/abada
+
+files:
+  endpoint: https://storage.googleapis.com
+  region: auto
+  bucket: example-abada-files
+  # The bucket is created by the platform team; Cloud Storage encrypts data
+  # at rest by default (customer-managed keys are set on the bucket).
+  createBucket: false
+  serverSideEncryption: false
+  existingSecret: abada-files
+
+ai:
+  encryptionKey:
+    existingSecret: abada-encryption
+
+agentWorker:
+  auth:
+    existingSecret: abada-agent-worker
+
+ingress:
+  enabled: false
+
+gatewayApi:
+  enabled: true
+  parentRefs:
+    - name: abada-gateway
+      namespace: gateway-infra
+      sectionName: https
+
+engine:
+  # Autopilot sizes pods from requests; keep requests equal to limits.
+  resources:
+    requests:
+      cpu: "1"
+      memory: 2Gi
+    limits:
+      cpu: "1"
+      memory: 2Gi
+
+networkPolicy:
+  # Google Cloud load balancer health checks and proxies (container-native
+  # load balancing sends traffic straight to the pods).
+  ingressFrom:
+    - ipBlock:
+        cidr: 35.191.0.0/16
+    - ipBlock:
+        cidr: 130.211.0.0/22
+  egress:
+    database:
+      ports: [5432]
+      to:
+        - ipBlock:
+            cidr: 10.0.0.0/24

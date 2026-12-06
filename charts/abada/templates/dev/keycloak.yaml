@@ -1,0 +1,143 @@
+{{- if .Values.dev.enabled }}
+{{- $ctx := dict "root" . "component" "dev-keycloak" -}}
+{{- $origin := include "abada.origin" . -}}
+{{- $groupsMapper := dict "name" "groups" "protocol" "openid-connect" "protocolMapper" "oidc-group-membership-mapper" "config" (dict "full.path" "false" "id.token.claim" "true" "access.token.claim" "true" "userinfo.token.claim" "true" "claim.name" "groups") -}}
+{{- $audienceMapper := dict "name" "audience" "protocol" "openid-connect" "protocolMapper" "oidc-audience-mapper" "config" (dict "included.client.audience" .Values.oidc.audience "id.token.claim" "true" "access.token.claim" "true") -}}
+{{- $groups := list "abada-task-user" "abada-process-controller" "abada-deployer" "abada-operator" "abada-worker" "abada-insight-reviewer" "abada-project-creator" "abada-admin" -}}
+{{- $groupList := list -}}
+{{- range $groups }}{{- $groupList = append $groupList (dict "name" .) -}}{{- end -}}
+{{- $realm := dict
+  "realm" "abada-dev"
+  "enabled" true
+  "displayName" "Abada Studio (kind)"
+  "sslRequired" "none"
+  "groups" $groupList
+  "clients" (list
+    (dict "clientId" .Values.agentWorker.auth.clientId "enabled" true "publicClient" false "secret" "abada-dev-agent-worker-secret" "serviceAccountsEnabled" true "standardFlowEnabled" false "protocol" "openid-connect" "protocolMappers" (list $audienceMapper $groupsMapper))
+    (dict "clientId" .Values.oidc.keycloakAdmin.clientId "enabled" true "publicClient" false "secret" "abada-dev-admin-api-secret" "serviceAccountsEnabled" true "standardFlowEnabled" false "protocol" "openid-connect" "protocolMappers" (list $groupsMapper))
+    (dict "clientId" .Values.oidc.studio.clientId "enabled" true "publicClient" true "directAccessGrantsEnabled" true "redirectUris" (list (printf "%s/*" $origin)) "webOrigins" (list $origin) "protocol" "openid-connect" "protocolMappers" (list $audienceMapper $groupsMapper))
+  )
+  "users" (list
+    (dict "username" (printf "service-account-%s" .Values.agentWorker.auth.clientId) "enabled" true "serviceAccountClientId" .Values.agentWorker.auth.clientId "groups" (list "abada-worker"))
+    (dict "username" (printf "service-account-%s" .Values.oidc.keycloakAdmin.clientId) "enabled" true "serviceAccountClientId" .Values.oidc.keycloakAdmin.clientId "clientRoles" (dict "realm-management" (list "manage-users" "query-users" "view-users" "query-groups" "view-groups" "manage-groups" "view-realm")))
+    (dict "username" "alice" "email" "alice@abada.io" "enabled" true "credentials" (list (dict "type" "password" "value" "alice" "temporary" false)) "groups" (list "abada-task-user" "abada-process-controller" "abada-deployer" "abada-insight-reviewer" "abada-project-creator" "abada-admin"))
+    (dict "username" "bob" "email" "bob@abada.io" "enabled" true "credentials" (list (dict "type" "password" "value" "bob" "temporary" false)) "groups" (list "abada-task-user" "abada-process-controller"))
+  )
+-}}
+# DEVELOPMENT ONLY: Keycloak in dev mode for kind, served at <host>/auth with
+# the abada-dev realm (users alice/alice and bob/bob). Production uses the
+# customer's OIDC provider (oidc.issuerUri).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: abada-dev-keycloak-realm
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+data:
+  realm-dev.json: {{ toJson $realm | quote }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: abada-dev-keycloak
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    {{- include "abada.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: abada-dev-keycloak
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      {{- include "abada.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "abada.selectorLabels" $ctx | nindent 8 }}
+      annotations:
+        checksum/realm: {{ toJson $realm | sha256sum | trunc 16 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: keycloak
+          image: {{ .Values.dev.keycloak.image }}
+          args: ["start-dev", "--import-realm", "--http-relative-path=/auth"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: KEYCLOAK_ADMIN
+              value: admin
+            - name: KEYCLOAK_ADMIN_PASSWORD
+              value: admin
+            - name: KC_HOSTNAME_URL
+              value: {{ printf "%s/auth" $origin | quote }}
+            - name: KC_HOSTNAME_ADMIN_URL
+              value: {{ printf "%s/auth" $origin | quote }}
+            - name: KC_HOSTNAME_STRICT
+              value: "false"
+            - name: KC_HOSTNAME_STRICT_BACKCHANNEL
+              value: "false"
+            - name: KC_HTTP_ENABLED
+              value: "true"
+            - name: KC_HEALTH_ENABLED
+              value: "true"
+            - name: KC_PROXY
+              value: edge
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /auth/health/ready
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+          volumeMounts:
+            - name: realm
+              mountPath: /opt/keycloak/data/import
+              readOnly: true
+      volumes:
+        - name: realm
+          configMap:
+            name: abada-dev-keycloak-realm
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: abada-dev-keycloak
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  rules:
+    - host: {{ .Values.host | quote }}
+      http:
+        paths:
+          - path: /auth
+            pathType: Prefix
+            backend:
+              service:
+                name: abada-dev-keycloak
+                port:
+                  name: http
+{{- end }}

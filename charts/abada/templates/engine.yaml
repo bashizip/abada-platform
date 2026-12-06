@@ -1,0 +1,321 @@
+{{- include "abada.validate" . -}}
+{{- $ctx := dict "root" . "component" "engine" -}}
+{{- $name := include "abada.componentName" $ctx -}}
+{{- $e := .Values.engine -}}
+{{- if $e.serviceAccount.create }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ include "abada.serviceAccountName" $ctx }}
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+  {{- with $e.serviceAccount.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+automountServiceAccountToken: {{ $e.serviceAccount.automountToken }}
+---
+{{- end }}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "abada.selectorLabels" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: 5601
+      targetPort: http
+      protocol: TCP
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+spec:
+  {{- if not $e.autoscaling.enabled }}
+  replicas: {{ $e.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels:
+      {{- include "abada.selectorLabels" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "abada.selectorLabels" $ctx | nindent 8 }}
+      {{- with $e.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      serviceAccountName: {{ include "abada.serviceAccountName" $ctx }}
+      automountServiceAccountToken: {{ $e.serviceAccount.automountToken }}
+      {{- include "abada.imagePullSecrets" . | nindent 6 }}
+      securityContext:
+        {{- include "abada.podSecurityContext" . | nindent 8 }}
+      terminationGracePeriodSeconds: {{ $e.terminationGracePeriodSeconds }}
+      {{- if $e.topologySpread.enabled }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "abada.selectorLabels" $ctx | nindent 14 }}
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "abada.selectorLabels" $ctx | nindent 14 }}
+      {{- end }}
+      containers:
+        - name: engine
+          image: {{ include "abada.image" (dict "root" . "image" $e.image) }}
+          imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+          # Start the JVM directly as the pod's non-root user; the image
+          # entrypoint only fixes Compose volume ownership, which needs root.
+          command: ["java", "-jar", "/app/app.jar"]
+          securityContext:
+            {{- include "abada.containerSecurityContext" . | nindent 12 }}
+          ports:
+            - name: http
+              containerPort: 5601
+              protocol: TCP
+          env:
+            - name: SPRING_PROFILES_ACTIVE
+              value: prod
+            - name: SERVER_PORT
+              value: "5601"
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:MaxRAMPercentage=75.0 -Djava.io.tmpdir=/tmp"
+            - name: SPRING_JPA_HIBERNATE_DDL_AUTO
+              value: validate
+            - name: SPRING_DATASOURCE_URL
+              value: {{ .Values.database.url | quote }}
+            - name: SPRING_DATASOURCE_USERNAME
+              {{- if .Values.database.usernameKey }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.existingSecret }}
+                  key: {{ .Values.database.usernameKey }}
+              {{- else }}
+              value: {{ .Values.database.username | quote }}
+              {{- end }}
+            - name: SPRING_DATASOURCE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.database.existingSecret }}
+                  key: {{ .Values.database.passwordKey }}
+            - name: ABADA_SECURITY_MODE
+              value: oidc
+            - name: OIDC_ISSUER_URI
+              value: {{ .Values.oidc.issuerUri | quote }}
+            - name: OIDC_JWK_SET_URI
+              value: {{ .Values.oidc.jwkSetUri | quote }}
+            - name: OIDC_AUDIENCE
+              value: {{ .Values.oidc.audience | quote }}
+            - name: ABADA_ALLOWED_ORIGINS
+              value: {{ include "abada.origin" . | quote }}
+            - name: ABADA_ENVIRONMENT
+              value: {{ $e.environment | quote }}
+            - name: ABADA_TELEMETRY_ENABLED
+              value: {{ $e.telemetry.enabled | quote }}
+            - name: OTEL_SDK_DISABLED
+              value: {{ (not $e.telemetry.enabled) | quote }}
+            - name: ABADA_TELEMETRY_OTLP_ENDPOINT
+              value: {{ $e.telemetry.otlpEndpoint | quote }}
+            - name: ABADA_OUTBOX_DISPATCHER_ENABLED
+              value: "true"
+            - name: ABADA_INSIGHT_ENABLED
+              value: {{ $e.insightEnabled | quote }}
+            - name: ABADA_SCRIPTS_ENABLED
+              value: {{ $e.scriptsEnabled | quote }}
+            - name: ABADA_MODEL_DISCOVERY_ENABLED
+              value: {{ .Values.ai.modelDiscovery | quote }}
+            - name: ABADA_PRICE_CATALOG_ENABLED
+              value: {{ .Values.ai.priceCatalog.enabled | quote }}
+            - name: ABADA_PRICE_CATALOG_URL
+              value: {{ .Values.ai.priceCatalog.url | quote }}
+            - name: ABADA_AGENT_ALLOWED_MODELS
+              value: {{ .Values.ai.allowedModels | quote }}
+            {{- if and .Values.agentWorker.enabled (eq .Values.agentWorker.auth.mode "oidc") }}
+            - name: ABADA_FIRST_PARTY_AGENT_USERNAME
+              value: {{ printf "service-account-%s" .Values.agentWorker.auth.clientId | quote }}
+            {{- end }}
+            {{- with .Values.ai.encryptionKey.existingSecret }}
+            - name: ABADA_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: {{ $.Values.ai.encryptionKey.key }}
+            {{- end }}
+            {{- if .Values.oidc.keycloakAdmin.enabled }}
+            - name: ABADA_KEYCLOAK_URL
+              value: {{ .Values.oidc.keycloakAdmin.url | default (include "abada.studioOidcUrl" .) | quote }}
+            - name: ABADA_KEYCLOAK_REALM
+              value: {{ .Values.oidc.keycloakAdmin.realm | default (include "abada.studioOidcRealm" .) | quote }}
+            - name: ABADA_KEYCLOAK_ADMIN_CLIENT_ID
+              value: {{ .Values.oidc.keycloakAdmin.clientId | quote }}
+            - name: ABADA_KEYCLOAK_ADMIN_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.oidc.keycloakAdmin.existingSecret }}
+                  key: {{ .Values.oidc.keycloakAdmin.clientSecretKey }}
+            {{- end }}
+            - name: ABADA_FILES_STORE
+              value: s3
+            - name: ABADA_FILES_ENDPOINT
+              value: {{ include "abada.filesEndpoint" . | quote }}
+            - name: ABADA_FILES_REGION
+              value: {{ .Values.files.region | quote }}
+            - name: ABADA_FILES_BUCKET
+              value: {{ .Values.files.bucket | quote }}
+            - name: ABADA_FILES_CREATE_BUCKET
+              value: {{ .Values.files.createBucket | quote }}
+            - name: ABADA_FILES_SERVER_SIDE_ENCRYPTION
+              value: {{ .Values.files.serverSideEncryption | quote }}
+            - name: ABADA_FILES_REQUIRE_TLS
+              value: {{ (and .Values.files.requireTls (not .Values.rustfs.enabled)) | quote }}
+            - name: ABADA_FILES_MAX_FILE_BYTES
+              value: {{ .Values.files.maxFileBytes | int64 | quote }}
+            - name: ABADA_FILES_MAX_TASK_BYTES
+              value: {{ .Values.files.maxTaskBytes | int64 | quote }}
+            - name: ABADA_FILES_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.files.existingSecret }}
+                  key: {{ .Values.files.accessKeyKey }}
+            - name: ABADA_FILES_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.files.existingSecret }}
+                  key: {{ .Values.files.secretKeyKey }}
+            {{- range $k, $v := .Values.ai.env }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+            {{- range $k, $v := $e.env }}
+            - name: {{ $k }}
+              value: {{ $v | quote }}
+            {{- end }}
+            {{- with $e.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- with .Values.ai.existingSecret }}
+          envFrom:
+            - secretRef:
+                name: {{ . }}
+          {{- end }}
+          startupProbe:
+            httpGet:
+              path: /api/actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /api/actuator/health/readiness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /api/actuator/health/liveness
+              port: http
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
+          resources:
+            {{- toYaml $e.resources | nindent 12 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            # The 1.2 image still writes a log file and keeps a data directory
+            # under /app; both are scratch space here (removed in M7 C2).
+            - name: logs
+              mountPath: /app/logs
+            - name: data
+              mountPath: /app/data
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: logs
+          emptyDir:
+            sizeLimit: 512Mi
+        - name: data
+          emptyDir:
+            sizeLimit: 256Mi
+      {{- with $e.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $e.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with $e.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- if $e.autoscaling.enabled }}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $name }}
+  minReplicas: {{ $e.autoscaling.minReplicas }}
+  maxReplicas: {{ $e.autoscaling.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $e.autoscaling.targetCPUUtilizationPercentage }}
+    {{- if $e.autoscaling.pendingWork.enabled }}
+    - type: Pods
+      pods:
+        metric:
+          name: {{ $e.autoscaling.pendingWork.metricName }}
+        target:
+          type: AverageValue
+          averageValue: {{ $e.autoscaling.pendingWork.targetAverageValue | quote }}
+    {{- end }}
+{{- end }}
+{{- $min := ternary $e.autoscaling.minReplicas $e.replicas $e.autoscaling.enabled }}
+{{- if and $e.podDisruptionBudget.enabled (gt (int $min) 1) }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "abada.labels" $ctx | nindent 4 }}
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      {{- include "abada.selectorLabels" $ctx | nindent 6 }}
+{{- end }}

@@ -1,0 +1,78 @@
+# DEVELOPMENT PROFILE: a local kind cluster with ingress-nginx, NEVER production.
+#
+# Adds an in-cluster PostgreSQL, Keycloak (realm abada-dev, users alice/alice
+# and bob/bob) and RustFS, with fixed public credentials from the
+# abada-dev-credentials Secret the chart creates. Open http://abada.localhost.
+#
+#   kind create cluster --config charts/abada/ci/kind-config.yaml
+#   kubectl apply -f https://raw.githubusercontent.com/kubernetes/ingress-nginx/main/deploy/static/provider/kind/deploy.yaml
+#   helm install abada charts/abada -f charts/abada/values-dev.yaml -n abada --create-namespace
+
+dev:
+  enabled: true
+
+host: abada.localhost
+scheme: http
+
+database:
+  url: jdbc:postgresql://abada-dev-postgres:5432/abada_engine
+  existingSecret: abada-dev-credentials
+
+oidc:
+  issuerUri: http://abada.localhost/auth/realms/abada-dev
+  # The issuer host resolves to 127.0.0.1 inside the cluster; the engine
+  # reads the signing keys from the in-cluster Keycloak service instead.
+  jwkSetUri: http://abada-dev-keycloak:8080/auth/realms/abada-dev/protocol/openid-connect/certs
+  keycloakAdmin:
+    enabled: true
+    url: http://abada-dev-keycloak:8080/auth
+    realm: abada-dev
+    existingSecret: abada-dev-credentials
+    clientSecretKey: admin-client-secret
+
+files:
+  existingSecret: abada-dev-credentials
+
+rustfs:
+  enabled: true
+  existingSecret: abada-dev-credentials
+  persistence:
+    size: 2Gi
+
+ai:
+  encryptionKey:
+    existingSecret: abada-dev-credentials
+
+engine:
+  environment: development
+  replicas: 1
+  autoscaling:
+    enabled: false
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      cpu: "2"
+      memory: 1536Mi
+
+studio:
+  replicas: 1
+  starterWorkflowEnabled: true
+
+agentWorker:
+  auth:
+    tokenUrl: http://abada-dev-keycloak:8080/auth/realms/abada-dev/protocol/openid-connect/token
+    existingSecret: abada-dev-credentials
+
+ingress:
+  className: nginx
+  tls:
+    enabled: false
+
+networkPolicy:
+  egress:
+    database:
+      ports: [5432]
+    oidc:
+      ports: [8080, 443]

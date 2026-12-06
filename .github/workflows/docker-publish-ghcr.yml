@@ -82,6 +82,36 @@ jobs:
         shell: bash
         run: ./scripts/test/verify-image-platforms.sh "ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.image }}:sha-$GITHUB_SHA"
 
+  helm-chart:
+    # M7 C1: the Helm chart is published with each release as an OCI artifact
+    # next to the images, ghcr.io/<owner>/charts/abada:<version>.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: azure/setup-helm@v4
+        with:
+          version: v3.19.0
+      - name: Chart version must equal the release version
+        shell: bash
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          chart_version="$(awk '/^version:/ {print $2}' charts/abada/Chart.yaml)"
+          app_version="$(awk '/^appVersion:/ {gsub(/"/, "", $2); print $2}' charts/abada/Chart.yaml)"
+          if [[ "$chart_version" != "$version" || "$app_version" != "$version" ]]; then
+            echo "charts/abada/Chart.yaml has version $chart_version and appVersion $app_version; the tag is $version" >&2
+            exit 1
+          fi
+      - name: Package and push the chart
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | helm registry login ghcr.io --username "${{ github.actor }}" --password-stdin
+          helm package charts/abada --destination dist
+          helm push "dist/abada-${GITHUB_REF_NAME#v}.tgz" "oci://ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/charts"
+
   release-bundle:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: images
