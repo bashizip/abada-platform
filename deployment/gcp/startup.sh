@@ -116,9 +116,14 @@ main() {
   set_env_value "$env_file" ABADA_ACME_EMAIL "$acme_email"
   # Keep the pinned images on the installed release, so changing the
   # abada-version metadata and rebooting (or rerunning this script) upgrades.
-  local image
+  # The registry comes from the installed release's own template: 1.2.0 and
+  # earlier were published under ghcr.io/bashizip, later releases under
+  # ghcr.io/abadaplatform.
+  local image registry
+  registry="$(sed -n 's|^ABADA_ENGINE_IMAGE=\(.*\)/abada-engine:.*$|\1|p' "$INSTALL_DIR/release/.env.server.example" | head -n 1)"
+  registry="${registry:-ghcr.io/abadaplatform}"
   for image in engine studio docs agent-worker; do
-    set_env_value "$env_file" "ABADA_$(tr 'a-z-' 'A-Z_' <<<"$image")_IMAGE" "ghcr.io/bashizip/abada-$image:$version"
+    set_env_value "$env_file" "ABADA_$(tr 'a-z-' 'A-Z_' <<<"$image")_IMAGE" "$registry/abada-$image:$version"
   done
   chmod 600 "$env_file"
 

@@ -56,6 +56,8 @@ services:
       start_period: 10s
 
   abada-engine:
+    # 1.2.0 images live under ghcr.io/bashizip; releases after 1.2.0 are
+    # published under ghcr.io/abadaplatform (switch the namespace with the tag).
     image: ${ABADA_ENGINE_IMAGE:-ghcr.io/bashizip/abada-engine:1.2.0}
     environment:
       SPRING_PROFILES_ACTIVE: prod

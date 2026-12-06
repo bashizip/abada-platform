@@ -96,9 +96,9 @@ L6 then gives Java the API client, so every language offers both parts.
 
 One repository per SDK, in the Abada GitHub organisation:
 `abada-sdk-python`, `abada-sdk-dotnet`, `abada-sdk-typescript`,
-`abada-sdk-go`. `abada-platform` moves from the personal account `bashizip`
-into that organisation (for example `abada/abada-platform`; the organisation
-name is to be confirmed) before the first SDK repository is created, so the
+`abada-sdk-go`. `abada-platform` moved from the personal account `bashizip`
+into that organisation, `abadaplatform` (`abadaplatform/abada-platform`, on
+2026-12-06), before the first SDK repository is created, so the
 SDKs are created there directly and the Go module path
 (`github.com/<organisation>/abada-sdk-go`) never has to change. Each language's tooling expects it (a Go module at the root of
 its repository, package pages on PyPI, NuGet and npm pointing at the SDK's own

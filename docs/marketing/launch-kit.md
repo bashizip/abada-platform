@@ -107,7 +107,7 @@ answer is allowed to change, who approves it, or what the auditor sees afterward
 > I would love feedback on the APL format and on the agent governance model — what would
 > you need before letting an agent touch production data?
 >
-> Repo: https://github.com/bashizip/abada-platform · Docs: https://docs.abadaplatform.com
+> Repo: https://github.com/abadaplatform/abada-platform · Docs: https://docs.abadaplatform.com
 
 **Rules for the day:** post Tue–Thu, 8–9 am US Eastern. Do not ask anyone to upvote (HN
 penalises it). Reply to every comment within the first 3 hours, technically and without
@@ -143,7 +143,7 @@ self-promotion rule first, and be a participant there before and after.
 > under approval policies. New in 1.1.0: when people keep overruling an agent, Abada
 > proposes a change, replays it on recent real cases, and applies it only after approval,
 > with one-click rollback. Java 21 / Spring Boot / PostgreSQL; BPMN and Camunda 7 import.
-> Might fit <newsletter section>. Repo: https://github.com/bashizip/abada-platform —
+> Might fit <newsletter section>. Repo: https://github.com/abadaplatform/abada-platform —
 > 2-minute install: https://docs.abadaplatform.com/user/quickstart/ . Thanks, Patrick
 
 Targets: Java Weekly (Baeldung), This Week in Spring, JVM Weekly, Console.dev,

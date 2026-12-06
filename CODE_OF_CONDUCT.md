@@ -16,7 +16,7 @@ discussions, chat and events — and to anyone representing the project in publi
 ## Reporting
 
 If you experience or witness unacceptable behaviour, report it privately to the
-maintainer through a [private security advisory](https://github.com/bashizip/abada-platform/security/advisories/new)
+maintainer through a [private security advisory](https://github.com/abadaplatform/abada-platform/security/advisories/new)
 (use the title prefix `[conduct]`) or by direct message to
 [@bashizip](https://github.com/bashizip). Reports are handled confidentially.
 

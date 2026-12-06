@@ -3,8 +3,8 @@
 **Governed AI-driven business processes, on infrastructure you control.**
 
 [![Licence: AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-34d399)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/bashizip/abada-platform?include_prereleases&color=34d399)](https://github.com/bashizip/abada-platform/releases)
-[![CI](https://github.com/bashizip/abada-platform/actions/workflows/build-mvn.yml/badge.svg?branch=dev)](https://github.com/bashizip/abada-platform/actions/workflows/build-mvn.yml)
+[![Release](https://img.shields.io/github/v/release/abadaplatform/abada-platform?include_prereleases&color=34d399)](https://github.com/abadaplatform/abada-platform/releases)
+[![CI](https://github.com/abadaplatform/abada-platform/actions/workflows/build-mvn.yml/badge.svg?branch=dev)](https://github.com/abadaplatform/abada-platform/actions/workflows/build-mvn.yml)
 [![Docs](https://img.shields.io/badge/docs-abadaplatform.com-34d399)](https://docs.abadaplatform.com)
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-34d399)](CONTRIBUTING.md)
 
@@ -73,7 +73,7 @@ optional at install time; you can add a model provider later in Studio.
 From a clone of this repository:
 
 ```bash
-git clone https://github.com/bashizip/abada-platform.git
+git clone https://github.com/abadaplatform/abada-platform.git
 cd abada-platform
 ./release/abada-platform doctor dev
 ./release/abada-platform up dev
@@ -251,7 +251,7 @@ Contributions of every size are welcome — a doc fix, a new example process, a 
 from your first install, or a worker client in another language.
 
 - Start with [`CONTRIBUTING.md`](CONTRIBUTING.md) and the issues labelled
-  [`good first issue`](https://github.com/bashizip/abada-platform/labels/good%20first%20issue).
+  [`good first issue`](https://github.com/abadaplatform/abada-platform/labels/good%20first%20issue).
 - [`AGENTS.md`](AGENTS.md) is the full working agreement: tests with every change,
   PostgreSQL as the reference for persistence behaviour, documentation updated alongside
   code, focused pull requests into `dev`, and Conventional Commit messages.

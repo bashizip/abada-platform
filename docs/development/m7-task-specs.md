@@ -84,7 +84,7 @@ this milestone.
   production).
 
 **Publication.** Chart published as an OCI artifact on
-`ghcr.io/bashizip/charts/abada`, chart version and `appVersion` equal to the
+`ghcr.io/abadaplatform/charts/abada`, chart version and `appVersion` equal to the
 release version. `k8s/base` is removed in the same change and its README
 points to the chart.
 

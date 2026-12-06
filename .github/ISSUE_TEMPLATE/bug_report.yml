@@ -6,7 +6,7 @@ body:
     attributes:
       value: |
         Thanks for taking the time to report a bug. For security problems, use a
-        [private advisory](https://github.com/bashizip/abada-platform/security/advisories/new) instead.
+        [private advisory](https://github.com/abadaplatform/abada-platform/security/advisories/new) instead.
   - type: input
     id: version
     attributes:

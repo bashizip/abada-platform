@@ -144,7 +144,7 @@ if grep -qx 'otel-collector' "$TMP_DIR/dev-external-services"; then
 fi
 
 cat > "$TMP_DIR/prod.env" <<'ENV'
-ABADA_REGISTRY=ghcr.io/bashizip
+ABADA_REGISTRY=ghcr.io/abadaplatform
 ABADA_VERSION=1.0.0-rc.3-test
 POSTGRES_PASSWORD=test-only-production-password
 ABADA_ENCRYPTION_KEY=dGVzdC1vbmx5LWVuY3J5cHRpb24ta2V5LTMyLWJ5dGU=
@@ -340,7 +340,7 @@ cp "$TMP_DIR/server.env" "$TMP_DIR/server-weak.env"
 sed -i.bak 's|^ABADA_OPERATOR_PASSWORD=.*|ABADA_OPERATOR_PASSWORD=short|' "$TMP_DIR/server-weak.env"
 expect_server_failure "$TMP_DIR/server-weak.env" 'ABADA_OPERATOR_PASSWORD must contain at least 16 characters'
 cp "$TMP_DIR/server.env" "$TMP_DIR/server-latest.env"
-sed -i.bak 's|^ABADA_ENGINE_IMAGE=.*|ABADA_ENGINE_IMAGE=ghcr.io/bashizip/abada-engine:latest|' "$TMP_DIR/server-latest.env"
+sed -i.bak 's|^ABADA_ENGINE_IMAGE=.*|ABADA_ENGINE_IMAGE=ghcr.io/abadaplatform/abada-engine:latest|' "$TMP_DIR/server-latest.env"
 expect_server_failure "$TMP_DIR/server-latest.env" 'ABADA_ENGINE_IMAGE must pin an exact immutable semantic version'
 bash -n "$ROOT_DIR/deployment/gcp/startup.sh"
 
@@ -407,7 +407,7 @@ test -x "$TMP_DIR/scripts/dev/provision-agent-worker.sh"
 test -f "$TMP_DIR/compose.server.yaml"
 test -f "$TMP_DIR/docker/keycloak/import/realm-server.json"
 test -x "$TMP_DIR/deployment/gcp/startup.sh"
-grep -q '^ABADA_ENGINE_IMAGE=ghcr.io/bashizip/abada-engine:1.0.0-rc.3-test$' "$TMP_DIR/release/.env.server.example"
+grep -q '^ABADA_ENGINE_IMAGE=ghcr.io/abadaplatform/abada-engine:1.0.0-rc.3-test$' "$TMP_DIR/release/.env.server.example"
 for env_example in .env.dev.example .env.server.example .env.prod.example; do
   grep -q '^ABADA_RUSTFS_IMAGE=rustfs/rustfs:1.0.3$' "$TMP_DIR/release/$env_example"
 done

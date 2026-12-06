@@ -19,8 +19,8 @@ REAL_CURL="$(command -v curl)"
 
 mkdir -p "$PUBLIC_DIR" "$STAGING_DIR/release" "$FAKE_BIN"
 printf '%s\n' "$VERSION" >"$PUBLIC_DIR/latest"
-printf '%s\n' "ABADA_ENGINE_IMAGE=ghcr.io/bashizip/abada-engine:${VERSION}" \
-  "ABADA_STUDIO_IMAGE=ghcr.io/bashizip/abada-studio:${VERSION}" \
+printf '%s\n' "ABADA_ENGINE_IMAGE=ghcr.io/abadaplatform/abada-engine:${VERSION}" \
+  "ABADA_STUDIO_IMAGE=ghcr.io/abadaplatform/abada-studio:${VERSION}" \
   'POSTGRES_PASSWORD=abada' 'ABADA_NEW_SETTING=default-value' \
   'ABADA_LLM_GEMINI_API_KEY=' \
   'ABADA_LLM_API_KEY=' 'ABADA_LLM_BASE_URL=' 'ABADA_LLM_MODEL=gemini-3.6-flash' \
@@ -154,9 +154,9 @@ ABADA_RELEASE_BASE_URL="file://$PUBLIC_DIR" \
 ABADA_INSTALL_DIR="$UPGRADE_DIR" \
   bash <"$ROOT_DIR/install/install.sh" >"$TMP_DIR/upgrade-output" 2>&1
 upgraded() { awk -F= -v key="$1" '$1 == key { print substr($0, length(key) + 2) }' "$UPGRADE_DIR/.env.dev"; }
-[[ "$(upgraded ABADA_ENGINE_IMAGE)" == "ghcr.io/bashizip/abada-engine:${VERSION}" ]] || {
+[[ "$(upgraded ABADA_ENGINE_IMAGE)" == "ghcr.io/abadaplatform/abada-engine:${VERSION}" ]] || {
   echo "an update must run the installed release's engine image, not the old one" >&2; cat "$UPGRADE_DIR/.env.dev" >&2; exit 1; }
-[[ "$(upgraded ABADA_STUDIO_IMAGE)" == "ghcr.io/bashizip/abada-studio:${VERSION}" ]] || {
+[[ "$(upgraded ABADA_STUDIO_IMAGE)" == "ghcr.io/abadaplatform/abada-studio:${VERSION}" ]] || {
   echo "an update must run the installed release's Studio image" >&2; exit 1; }
 [[ "$(upgraded POSTGRES_PASSWORD)" == "operator-chosen" ]] || { echo "an update must keep the operator's settings" >&2; exit 1; }
 [[ "$(upgraded ABADA_OPERATOR_ONLY)" == "kept" ]] || { echo "an update must keep settings the template does not know" >&2; exit 1; }

@@ -172,10 +172,10 @@ jobs:
         shell: bash
         run: |
           ./scripts/test/verify-image-platforms.sh \
-            "ghcr.io/bashizip/abada-engine:$VERSION" \
-            "ghcr.io/bashizip/abada-studio:$VERSION" \
-            "ghcr.io/bashizip/abada-docs:$VERSION" \
-            "ghcr.io/bashizip/abada-agent-worker:$VERSION"
+            "ghcr.io/abadaplatform/abada-engine:$VERSION" \
+            "ghcr.io/abadaplatform/abada-studio:$VERSION" \
+            "ghcr.io/abadaplatform/abada-docs:$VERSION" \
+            "ghcr.io/abadaplatform/abada-agent-worker:$VERSION"
 
       - name: Run the public installer end to end on a clean runner
         shell: bash

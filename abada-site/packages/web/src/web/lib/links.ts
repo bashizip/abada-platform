@@ -1,4 +1,4 @@
-export const GITHUB_URL = "https://github.com/bashizip/abada-platform";
+export const GITHUB_URL = "https://github.com/abadaplatform/abada-platform";
 export const DOCS_URL = "https://docs.abadaplatform.com";
 export const DEMO_URL = "/#quickstart";
 /** Pilot calls to action scroll to the design-partner form. */

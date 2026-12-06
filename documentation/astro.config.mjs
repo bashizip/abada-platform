@@ -27,13 +27,13 @@ export default defineConfig({
       },
       lastUpdated: true,
       editLink: {
-        baseUrl: 'https://github.com/bashizip/abada-platform/edit/dev/documentation/',
+        baseUrl: 'https://github.com/abadaplatform/abada-platform/edit/dev/documentation/',
       },
       social: [
         {
           icon: 'github',
           label: 'GitHub',
-          href: 'https://github.com/bashizip/abada-platform',
+          href: 'https://github.com/abadaplatform/abada-platform',
         },
       ],
       customCss: ['./src/styles/custom.css'],

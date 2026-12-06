@@ -7,6 +7,10 @@ VERSION="${1:?Usage: ./release/build-bundle.sh VERSION}"
   echo "Error: VERSION must be an immutable semantic version, for example 1.0.0-rc.3" >&2
   exit 64
 }
+# Registry the bundle's images are pulled from. Releases up to 1.2.0 were
+# published under ghcr.io/bashizip (those images stay there for existing
+# installations); from 1.2.1 on, images are published under the organisation.
+ABADA_IMAGE_REGISTRY="${ABADA_IMAGE_REGISTRY:-ghcr.io/abadaplatform}"
 OUTPUT_DIR="$ROOT_DIR/release/dist"
 BUNDLE_NAME="abada-platform-$VERSION"
 STAGING="$OUTPUT_DIR/$BUNDLE_NAME"
@@ -22,18 +26,18 @@ cp -R "$ROOT_DIR/docker/grafana/provisioning" "$ROOT_DIR/docker/grafana/dashboar
 cp "$ROOT_DIR/docker/keycloak/import/realm-dev.json" "$ROOT_DIR/docker/keycloak/import/realm-server.json" "$STAGING/docker/keycloak/import/"
 cp -R "$ROOT_DIR/docker/keycloak/themes/abada" "$STAGING/docker/keycloak/themes/"
 sed \
-  -e "s|^ABADA_ENGINE_IMAGE=.*|ABADA_ENGINE_IMAGE=ghcr.io/bashizip/abada-engine:$VERSION|" \
-  -e "s|^ABADA_STUDIO_IMAGE=.*|ABADA_STUDIO_IMAGE=ghcr.io/bashizip/abada-studio:$VERSION|" \
-  -e "s|^ABADA_DOCS_IMAGE=.*|ABADA_DOCS_IMAGE=ghcr.io/bashizip/abada-docs:$VERSION|" \
-  -e "s|^ABADA_AGENT_WORKER_IMAGE=.*|ABADA_AGENT_WORKER_IMAGE=ghcr.io/bashizip/abada-agent-worker:$VERSION|" \
+  -e "s|^ABADA_ENGINE_IMAGE=.*|ABADA_ENGINE_IMAGE=${ABADA_IMAGE_REGISTRY}/abada-engine:$VERSION|" \
+  -e "s|^ABADA_STUDIO_IMAGE=.*|ABADA_STUDIO_IMAGE=${ABADA_IMAGE_REGISTRY}/abada-studio:$VERSION|" \
+  -e "s|^ABADA_DOCS_IMAGE=.*|ABADA_DOCS_IMAGE=${ABADA_IMAGE_REGISTRY}/abada-docs:$VERSION|" \
+  -e "s|^ABADA_AGENT_WORKER_IMAGE=.*|ABADA_AGENT_WORKER_IMAGE=${ABADA_IMAGE_REGISTRY}/abada-agent-worker:$VERSION|" \
   "$ROOT_DIR/release/.env.dev.example" >"$STAGING/release/.env.dev.example"
 sed "s|^ABADA_VERSION=.*|ABADA_VERSION=$VERSION|" \
   "$ROOT_DIR/release/.env.prod.example" >"$STAGING/release/.env.prod.example"
 sed \
-  -e "s|^ABADA_ENGINE_IMAGE=.*|ABADA_ENGINE_IMAGE=ghcr.io/bashizip/abada-engine:$VERSION|" \
-  -e "s|^ABADA_STUDIO_IMAGE=.*|ABADA_STUDIO_IMAGE=ghcr.io/bashizip/abada-studio:$VERSION|" \
-  -e "s|^ABADA_DOCS_IMAGE=.*|ABADA_DOCS_IMAGE=ghcr.io/bashizip/abada-docs:$VERSION|" \
-  -e "s|^ABADA_AGENT_WORKER_IMAGE=.*|ABADA_AGENT_WORKER_IMAGE=ghcr.io/bashizip/abada-agent-worker:$VERSION|" \
+  -e "s|^ABADA_ENGINE_IMAGE=.*|ABADA_ENGINE_IMAGE=${ABADA_IMAGE_REGISTRY}/abada-engine:$VERSION|" \
+  -e "s|^ABADA_STUDIO_IMAGE=.*|ABADA_STUDIO_IMAGE=${ABADA_IMAGE_REGISTRY}/abada-studio:$VERSION|" \
+  -e "s|^ABADA_DOCS_IMAGE=.*|ABADA_DOCS_IMAGE=${ABADA_IMAGE_REGISTRY}/abada-docs:$VERSION|" \
+  -e "s|^ABADA_AGENT_WORKER_IMAGE=.*|ABADA_AGENT_WORKER_IMAGE=${ABADA_IMAGE_REGISTRY}/abada-agent-worker:$VERSION|" \
   "$ROOT_DIR/release/.env.server.example" >"$STAGING/release/.env.server.example"
 cp "$ROOT_DIR/release/abada-platform" "$ROOT_DIR/release/abada-platform.ps1" "$ROOT_DIR/release/README.md" "$STAGING/release/"
 cp "$ROOT_DIR/scripts/dev/provision-agent-worker.sh" "$STAGING/scripts/dev/"

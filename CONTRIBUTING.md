@@ -12,12 +12,12 @@ reproducible bug report.
 
 | You have… | Good place to start |
 | --- | --- |
-| 5 minutes | Ask a question or share what you built in [Discussions](https://github.com/bashizip/abada-platform/discussions) |
-| 10 minutes | Install Abada and report anything that confused you ([bug report](https://github.com/bashizip/abada-platform/issues/new/choose)) |
-| An hour | Pick an issue labelled [`good first issue`](https://github.com/bashizip/abada-platform/labels/good%20first%20issue) or [`documentation`](https://github.com/bashizip/abada-platform/labels/documentation) |
+| 5 minutes | Ask a question or share what you built in [Discussions](https://github.com/abadaplatform/abada-platform/discussions) |
+| 10 minutes | Install Abada and report anything that confused you ([bug report](https://github.com/abadaplatform/abada-platform/issues/new/choose)) |
+| An hour | Pick an issue labelled [`good first issue`](https://github.com/abadaplatform/abada-platform/labels/good%20first%20issue) or [`documentation`](https://github.com/abadaplatform/abada-platform/labels/documentation) |
 | A use case | Add an example process under [`examples/apl/`](examples/apl/) with a short README |
 | Python / TypeScript / Go skills | Build a worker client for the [external worker protocol v1](docs/reference/external-worker-protocol-v1.md) — see [`sdk/java/`](sdk/java/) for the reference client |
-| Java / Spring skills | Engine issues labelled [`help wanted`](https://github.com/bashizip/abada-platform/labels/help%20wanted) |
+| Java / Spring skills | Engine issues labelled [`help wanted`](https://github.com/abadaplatform/abada-platform/labels/help%20wanted) |
 | React skills | Studio issues (`studio/`, React 19 + TypeScript + Vite) |
 
 Before starting anything larger than a small fix, open an issue (or comment on an
@@ -43,7 +43,7 @@ is in [`AGENTS.md`](AGENTS.md). Read it before changing the engine.
 Requirements: Java 21, Node.js 24.18.x (see `.nvmrc`) with npm 11+, Docker with Compose v2.
 
 ```bash
-git clone https://github.com/bashizip/abada-platform.git
+git clone https://github.com/abadaplatform/abada-platform.git
 cd abada-platform
 ./release/abada-platform doctor dev
 ./release/abada-platform up dev

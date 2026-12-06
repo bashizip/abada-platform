@@ -12,7 +12,7 @@ services:
     restart: always
 
   abada-engine:
-    image: ${ABADA_REGISTRY:-ghcr.io/bashizip}/abada-engine:${ABADA_VERSION:?Set ABADA_VERSION in the production environment file}
+    image: ${ABADA_REGISTRY:-ghcr.io/abadaplatform}/abada-engine:${ABADA_VERSION:?Set ABADA_VERSION in the production environment file}
     environment:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the production environment file}
       ABADA_FILES_ACCESS_KEY: ${ABADA_FILES_ACCESS_KEY:?Set ABADA_FILES_ACCESS_KEY in the production environment file}
@@ -43,7 +43,7 @@ services:
       traefik.http.services.engine-prod.loadbalancer.server.port: "5601"
 
   abada-studio:
-    image: ${ABADA_REGISTRY:-ghcr.io/bashizip}/abada-studio:${ABADA_VERSION:?Set ABADA_VERSION in the production environment file}
+    image: ${ABADA_REGISTRY:-ghcr.io/abadaplatform}/abada-studio:${ABADA_VERSION:?Set ABADA_VERSION in the production environment file}
     environment:
       ABADA_API_URL: https://${ABADA_API_HOST:?Set ABADA_API_HOST}/api
       ABADA_OIDC_URL: ${ABADA_OIDC_URL:?Set ABADA_OIDC_URL for the frontend}
@@ -60,7 +60,7 @@ services:
       traefik.http.services.studio-prod.loadbalancer.server.port: "5605"
 
   abada-docs:
-    image: ${ABADA_REGISTRY:-ghcr.io/bashizip}/abada-docs:${ABADA_VERSION:?Set ABADA_VERSION in the production environment file}
+    image: ${ABADA_REGISTRY:-ghcr.io/abadaplatform}/abada-docs:${ABADA_VERSION:?Set ABADA_VERSION in the production environment file}
     restart: always
     labels:
       traefik.enable: "true"
