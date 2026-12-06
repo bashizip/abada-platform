@@ -19,15 +19,22 @@ job_complete() {
 
 echo "Migration Job of revision 1 completed"
 job_complete "${release}-migrate-1"
-kubectl -n "$ns" logs "job/${release}-migrate-1" --tail=50 | grep -qi "migrat" \
-  || { echo "migration Job logs do not mention migrations"; exit 1; }
+# Logs are read into a variable first: with pipefail, grep -q closing the pipe
+# early would fail the pipeline even on a match.
+job_logs="$(kubectl -n "$ns" logs "job/${release}-migrate-1" --tail=200)"
+grep -qi "Successfully applied" <<<"$job_logs" \
+  || { echo "$job_logs" | tail -20; echo "migration Job did not apply the migrations"; exit 1; }
 
 echo "The engine ran with migration off"
 pod="$(kubectl -n "$ns" get pods -l app.kubernetes.io/component=engine -o jsonpath='{.items[0].metadata.name}')"
-kubectl -n "$ns" get pod "$pod" -o jsonpath='{range .spec.containers[0].env[*]}{.name}={.value}{"\n"}{end}' \
-  | grep -qx "ABADA_MIGRATE_ON_START=false"
-kubectl -n "$ns" logs "$pod" | grep -q "schema_migration_wait" \
+env_vars="$(kubectl -n "$ns" get pod "$pod" -o jsonpath='{range .spec.containers[0].env[*]}{.name}={.value}{"\n"}{end}')"
+grep -qx "ABADA_MIGRATE_ON_START=false" <<<"$env_vars"
+engine_logs="$(kubectl -n "$ns" logs "$pod")"
+grep -q "schema_migration_wait" <<<"$engine_logs" \
   || { echo "engine did not wait for the migration Job"; exit 1; }
+if grep -q "Successfully applied" <<<"$engine_logs"; then
+  echo "the engine migrated the schema itself"; exit 1
+fi
 
 echo "Only /tmp is writable in the engine pod"
 volumes="$(kubectl -n "$ns" get pod "$pod" -o jsonpath='{range .spec.containers[0].volumeMounts[*]}{.mountPath}{"\n"}{end}' | grep -v serviceaccount || true)"

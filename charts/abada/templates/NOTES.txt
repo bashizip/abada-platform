@@ -15,6 +15,12 @@ Check the rollout:
   kubectl -n {{ .Release.Namespace }} get pods -l app.kubernetes.io/instance={{ .Release.Name }}
   kubectl -n {{ .Release.Namespace }} rollout status deploy/{{ include "abada.componentName" (dict "root" . "component" "engine") }}
 
-The engine migrates the database schema when it starts (Flyway); start a
-first install or an upgrade with all engine pods on the same version.
+{{- if .Values.engine.migration.job.enabled }}
+The schema is migrated by the migration Job before the engine pods start;
+an engine pod waits, unready, until it has run:
+
+  kubectl -n {{ .Release.Namespace }} logs job/{{ include "abada.componentName" (dict "root" . "component" "migrate") }}{{ if .Values.dev.enabled }}-{{ .Release.Revision }}{{ end }}
+{{- else }}
+The engine migrates the database schema when it starts (Flyway).
+{{- end }}
 Guide: https://github.com/abadaplatform/abada-platform/blob/main/docs/operations/kubernetes.md

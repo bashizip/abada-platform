@@ -3,14 +3,16 @@
     <!-- Include Spring Boot's default configuration -->
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
     
-    <!-- Console Appender with trace correlation -->
-    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
-        <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
-            <pattern>
-                %d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId:-},%X{spanId:-}] %logger{36} - %msg%n
-            </pattern>
-        </encoder>
-    </appender>
+    <!-- Console Appender with trace correlation (unused with prod + kubernetes: JSON only) -->
+    <springProfile name="!(prod &amp; kubernetes)">
+        <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+            <encoder class="ch.qos.logback.classic.encoder.PatternLayoutEncoder">
+                <pattern>
+                    %d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level [%X{traceId:-},%X{spanId:-}] %logger{36} - %msg%n
+                </pattern>
+            </encoder>
+        </appender>
+    </springProfile>
 
     <!-- File Appender (disabled during tests and on Kubernetes, where logs go to stdout only) -->
     <springProfile name="!test &amp; !integration-persistence &amp; !kubernetes">
