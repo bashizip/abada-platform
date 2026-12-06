@@ -3,7 +3,7 @@
 The tasks of the Business Entities track. The roadmap lists them; this file
 holds what each one means. Designed and accepted on 2026-12-05
 ([ADR-004](../adr/ADR-004-business-entities.md)). The track starts after M6;
-B1–B3 are planned for 1.3.0, B4–B5 after it. Dates are set when M6 ships.
+B1–B4 ship in 1.3.0, the launch release (decided 2026-12-06); B5 follows the launch.
 
 **Guardrails:** opt-in and additive; a process without an `entity` block
 behaves exactly as before; no existing table, route or APL field changes

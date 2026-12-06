@@ -1,7 +1,8 @@
-# M6 task specifications — 1.2.x
+# M6 task specifications — Git sync and agent files
 
-The tasks of the release after 1.2.0. The roadmap lists them; this file holds
-what each one means. New features only: nothing deferred from 1.2.0 lands here.
+The tasks of milestone M6. The roadmap lists them; this file holds what each
+one means. Since 2026-12-06, G1–G3 ship in 1.3.0, the launch release; N1 and
+G4 follow the launch. New features only: nothing deferred from 1.2.0 lands here.
 
 ---
 
@@ -110,9 +111,9 @@ changes.
   unchanged.
 - Every step is opt-in. A project that does not use Git sees no change.
 
-Steps ship in order, each usable on its own. The release each step ships in
-is set later. 1.2.0 is the release Abada is marketed with; Git sync is not
-needed for that.
+Steps ship in order, each usable on its own. G1–G3 ship in 1.3.0, the launch
+release (decided 2026-12-06): Abada is not launched publicly without them. G4
+follows the launch.
 
 **Target.** A developer creates an Abada project on their machine (for
 example with a VS Code extension), imports it into Studio, and Git keeps the
