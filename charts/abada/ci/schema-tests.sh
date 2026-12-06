@@ -50,6 +50,31 @@ reject "a plain-text secret in extraEnv" "/engine/extraEnv/0" \
   --set 'engine.extraEnv[0].name=ABADA_LLM_API_KEY' --set 'engine.extraEnv[0].value=sk-test'
 reject "an unknown key" "additional properties 'replica' not allowed" --set engine.replica=3
 reject "a missing object store" "files.endpoint is required" --set rustfs.enabled=false
+reject "a grace period shorter than the shutdown (C2)" "terminationGracePeriodSeconds must be at least" \
+  --set engine.terminationGracePeriodSeconds=30
+
+# M7 C2: the migration Job is a pre-install/pre-upgrade hook, except with the
+# chart's own development PostgreSQL; the engine pods then never migrate.
+if helm template abada "$chart" -f "$chart/values-onprem.yaml" >"$out/c2.yaml" 2>&1 \
+  && grep -q "helm.sh/hook: pre-install,pre-upgrade" "$out/c2.yaml" \
+  && grep -A1 "name: ABADA_MIGRATE_ON_START" "$out/c2.yaml" | grep -q '"false"'; then
+  pass "migration Job is a hook and engine pods do not migrate"
+else
+  fail "migration Job is a hook and engine pods do not migrate"
+fi
+if helm template abada "$chart" -f "$chart/values-dev.yaml" >"$out/c2dev.yaml" 2>&1 \
+  && grep -q "name: abada-migrate-1" "$out/c2dev.yaml" && ! grep -q "helm.sh/hook" "$out/c2dev.yaml"; then
+  pass "with the development PostgreSQL the migration Job is an ordinary resource"
+else
+  fail "with the development PostgreSQL the migration Job is an ordinary resource"
+fi
+if helm template abada "$chart" -f "$chart/values-onprem.yaml" --set engine.migration.job.enabled=false >"$out/c2off.yaml" 2>&1 \
+  && ! grep -q "kind: Job" "$out/c2off.yaml" \
+  && grep -A1 "name: ABADA_MIGRATE_ON_START" "$out/c2off.yaml" | grep -q '"true"'; then
+  pass "without the Job the engine pods migrate on start"
+else
+  fail "without the Job the engine pods migrate on start"
+fi
 
 # A credential-like name taken from a Secret is accepted.
 if helm template abada "$chart" -f "$chart/values-onprem.yaml" \

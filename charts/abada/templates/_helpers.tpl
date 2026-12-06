@@ -121,6 +121,10 @@ imagePullSecrets:
 {{- if and .Values.gatewayApi.enabled (not .Values.gatewayApi.parentRefs) -}}
 {{- fail "gatewayApi.parentRefs is required when gatewayApi.enabled is true" -}}
 {{- end -}}
+{{- $sd := .Values.engine.shutdown -}}
+{{- if lt (int .Values.engine.terminationGracePeriodSeconds) (int (add $sd.preStopSleepSeconds $sd.drainTimeoutSeconds $sd.requestTimeoutSeconds 5)) -}}
+{{- fail "engine.terminationGracePeriodSeconds must be at least engine.shutdown.preStopSleepSeconds + drainTimeoutSeconds + requestTimeoutSeconds + 5" -}}
+{{- end -}}
 {{- if and (not .Values.oidc.studio.url) (not (regexMatch "/realms/[^/]+/?$" .Values.oidc.issuerUri)) -}}
 {{- fail "oidc.studio.url and oidc.studio.realm are required when oidc.issuerUri is not of the form <url>/realms/<realm>" -}}
 {{- end -}}
@@ -149,3 +153,33 @@ window.__ABADA_STUDIO_CONFIG__ = Object.freeze({
     {{- toYaml . | nindent 4 }}
   {{- end }}
 {{- end }}
+
+{{/* Database connection of the engine and of its migration Job. */}}
+{{- define "abada.databaseEnv" -}}
+- name: SPRING_DATASOURCE_URL
+  value: {{ .Values.database.url | quote }}
+- name: SPRING_DATASOURCE_USERNAME
+  {{- if .Values.database.usernameKey }}
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.database.existingSecret }}
+      key: {{ .Values.database.usernameKey }}
+  {{- else }}
+  value: {{ .Values.database.username | quote }}
+  {{- end }}
+- name: SPRING_DATASOURCE_PASSWORD
+  valueFrom:
+    secretKeyRef:
+      name: {{ .Values.database.existingSecret }}
+      key: {{ .Values.database.passwordKey }}
+{{- end -}}
+
+{{/*
+Whether the migration Job is a Helm hook. It is, except when the chart runs its
+own development PostgreSQL (dev.enabled): a pre-install hook would run before
+that database and its credentials Secret exist, so there the Job is an ordinary
+resource of the release and the engine pods wait for it.
+*/}}
+{{- define "abada.migrationHook" -}}
+{{- if not .Values.dev.enabled -}}true{{- end -}}
+{{- end -}}

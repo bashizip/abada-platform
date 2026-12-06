@@ -430,8 +430,62 @@
             }
           }
         },
+        "migration": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "job": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "backoffLimit": {
+                  "type": "integer"
+                },
+                "activeDeadlineSeconds": {
+                  "type": "integer"
+                },
+                "ttlSecondsAfterFinished": {
+                  "type": "integer"
+                },
+                "serviceAccountName": {
+                  "type": "string",
+                  "pattern": "^$|^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$"
+                },
+                "resources": {
+                  "type": "object"
+                }
+              }
+            },
+            "waitTimeoutSeconds": {
+              "type": "integer",
+              "minimum": 30
+            }
+          }
+        },
+        "shutdown": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "preStopSleepSeconds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "drainTimeoutSeconds": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "requestTimeoutSeconds": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
         "terminationGracePeriodSeconds": {
-          "type": "integer"
+          "type": "integer",
+          "minimum": 10
         },
         "podAnnotations": {
           "type": "object"

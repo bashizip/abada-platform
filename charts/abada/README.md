@@ -3,7 +3,9 @@
 Installs Abada (engine, Studio, agent worker) on Kubernetes 1.29 or newer
 with production defaults: external PostgreSQL and OIDC, every credential from
 an existing Secret, NetworkPolicy, non-root pods with a read-only root
-filesystem, autoscaling and disruption budgets. Status: implemented, not yet
+filesystem, autoscaling and disruption budgets, schema migrations in a
+pre-install / pre-upgrade Job and a graceful shutdown that hands background
+work to the other pods. Status: implemented, not yet
 certified (M7 C1; certification by the C3 gate and C8).
 
 ```bash
@@ -19,5 +21,6 @@ helm install abada oci://ghcr.io/abadaplatform/charts/abada --version 1.3.0 \
 | `values-dev.yaml` | kind only: in-cluster PostgreSQL, Keycloak and RustFS with public credentials |
 | `ci/schema-tests.sh` | Lint, render, schema rejections and kubeconform for every profile |
 | `ci/kind-smoke.sh` | Checks a `values-dev.yaml` install through the ingress |
+| `ci/kind-c2.sh` | Migration Job, read-only filesystem, shutdown drain and an upgrade on kind (M7 C2) |
 
 Operator guide: [docs/operations/kubernetes.md](../../docs/operations/kubernetes.md).

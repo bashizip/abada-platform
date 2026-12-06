@@ -95,30 +95,25 @@ spec:
               containerPort: 5601
               protocol: TCP
           env:
+            # kubernetes: logs on stdout only, graceful web shutdown (M7 C2).
             - name: SPRING_PROFILES_ACTIVE
-              value: prod
+              value: prod,kubernetes
             - name: SERVER_PORT
               value: "5601"
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=75.0 -Djava.io.tmpdir=/tmp"
             - name: SPRING_JPA_HIBERNATE_DDL_AUTO
               value: validate
-            - name: SPRING_DATASOURCE_URL
-              value: {{ .Values.database.url | quote }}
-            - name: SPRING_DATASOURCE_USERNAME
-              {{- if .Values.database.usernameKey }}
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.database.existingSecret }}
-                  key: {{ .Values.database.usernameKey }}
-              {{- else }}
-              value: {{ .Values.database.username | quote }}
-              {{- end }}
-            - name: SPRING_DATASOURCE_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.database.existingSecret }}
-                  key: {{ .Values.database.passwordKey }}
+            {{- include "abada.databaseEnv" . | nindent 12 }}
+            # The migration Job owns the schema; the pod waits for it (M7 C2).
+            - name: ABADA_MIGRATE_ON_START
+              value: {{ (not $e.migration.job.enabled) | quote }}
+            - name: ABADA_MIGRATION_WAIT_TIMEOUT
+              value: {{ printf "%ds" (int $e.migration.waitTimeoutSeconds) | quote }}
+            - name: ABADA_SHUTDOWN_DRAIN_TIMEOUT
+              value: {{ printf "%ds" (int $e.shutdown.drainTimeoutSeconds) | quote }}
+            - name: ABADA_SHUTDOWN_PHASE_TIMEOUT
+              value: {{ printf "%ds" (int $e.shutdown.requestTimeoutSeconds) | quote }}
             - name: ABADA_SECURITY_MODE
               value: oidc
             - name: OIDC_ISSUER_URI
@@ -219,13 +214,14 @@ spec:
             - secretRef:
                 name: {{ . }}
           {{- end }}
+          # Covers a slow first start plus the wait for the migration Job.
           startupProbe:
             httpGet:
               path: /api/actuator/health/liveness
               port: http
             periodSeconds: 5
             timeoutSeconds: 3
-            failureThreshold: 60
+            failureThreshold: {{ add 60 (div (int $e.migration.waitTimeoutSeconds) 5) }}
           readinessProbe:
             httpGet:
               path: /api/actuator/health/readiness
@@ -240,26 +236,22 @@ spec:
             periodSeconds: 15
             timeoutSeconds: 5
             failureThreshold: 4
+          {{- if gt (int $e.shutdown.preStopSleepSeconds) 0 }}
+          # Lets the endpoints stop routing here before the JVM gets SIGTERM.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", {{ $e.shutdown.preStopSleepSeconds | toString | quote }}]
+          {{- end }}
           resources:
             {{- toYaml $e.resources | nindent 12 }}
+          # Logs go to stdout and nothing else is written outside /tmp (M7 C2).
           volumeMounts:
             - name: tmp
               mountPath: /tmp
-            # The 1.2 image still writes a log file and keeps a data directory
-            # under /app; both are scratch space here (removed in M7 C2).
-            - name: logs
-              mountPath: /app/logs
-            - name: data
-              mountPath: /app/data
       volumes:
         - name: tmp
           emptyDir: {}
-        - name: logs
-          emptyDir:
-            sizeLimit: 512Mi
-        - name: data
-          emptyDir:
-            sizeLimit: 256Mi
       {{- with $e.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
