@@ -1,0 +1,297 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://abada.io/schemas/entity-type-v1.schema.json",
+  "title": "Abada Entity Type",
+  "description": "The declared schema of a family of Business Entities (ADR-004): typed fields with a classification, the business-key rule, the processes allowed to change an entity, approval defaults and retention. Stored as an ENTITY_TYPE project resource.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "kind",
+    "metadata",
+    "business_key",
+    "fields"
+  ],
+  "properties": {
+    "version": {
+      "const": "abada.io/v1"
+    },
+    "kind": {
+      "const": "EntityType"
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "name"
+      ],
+      "properties": {
+        "key": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]{0,127}$",
+          "description": "Stable type key that processes reference (metadata.entity.type). Unique per project."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "owner": {
+          "type": "string",
+          "maxLength": 200
+        }
+      }
+    },
+    "business_key": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "How the human-readable, immutable business key is built: from a template or taken from a start input. Exactly one of the two.",
+      "properties": {
+        "template": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "Literals, ${field} of a required scalar field, and at most one ${seq:N} (N digits, 1-12). Example: KYC-${country}-${seq:6}."
+        },
+        "from_start_input": {
+          "type": "string",
+          "pattern": "^[A-Za-z_][A-Za-z0-9_]{0,127}$",
+          "description": "Name of the start input that carries the business key."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "template"
+          ]
+        },
+        {
+          "required": [
+            "from_start_input"
+          ]
+        }
+      ]
+    },
+    "fields": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 200,
+      "items": {
+        "$ref": "#/$defs/field"
+      }
+    },
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "defaults": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "approvals": {
+              "$ref": "#/$defs/approvals"
+            },
+            "sensitive_fields_need": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "description": "Approvals a change needs when it touches a sensitive or pii field."
+            }
+          }
+        },
+        "processes": {
+          "type": "array",
+          "maxItems": 100,
+          "description": "Every process allowed to change an entity of this type. A process not listed cannot change it.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "fields"
+            ],
+            "properties": {
+              "key": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_-]{0,127}$",
+                "description": "Process key of the change process."
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "fields": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                },
+                "description": "Top-level fields this process may change."
+              },
+              "approvals": {
+                "$ref": "#/$defs/approvals"
+              }
+            }
+          }
+        }
+      }
+    },
+    "retention": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "years": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "legal_hold": {
+          "enum": [
+            "allowed",
+            "not_allowed"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "approvals": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "min": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "Approvals a change request needs. At least one: nothing auto-applies."
+        },
+        "four_eyes": {
+          "type": "boolean",
+          "description": "The requester of a change cannot approve it."
+        }
+      }
+    },
+    "fieldType": {
+      "enum": [
+        "string",
+        "number",
+        "integer",
+        "boolean",
+        "date",
+        "datetime",
+        "enum",
+        "object",
+        "list",
+        "file"
+      ]
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "type"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]{0,63}$"
+        },
+        "type": {
+          "$ref": "#/$defs/fieldType"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "classification": {
+          "enum": [
+            "public",
+            "sensitive",
+            "pii"
+          ],
+          "description": "Defaults to public. pii fields are encrypted per entity and erasable (B5)."
+        },
+        "enum": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "pattern": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "min_length": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_length": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "minimum": {
+          "type": "number"
+        },
+        "maximum": {
+          "type": "number"
+        },
+        "items": {
+          "$ref": "#/$defs/listItems"
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        }
+      }
+    },
+    "listItems": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/fieldType"
+        },
+        "enum": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "fields": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 200,
+          "items": {
+            "$ref": "#/$defs/field"
+          }
+        }
+      }
+    }
+  }
+}

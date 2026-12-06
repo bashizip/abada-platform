@@ -1,0 +1,36 @@
+version: abada.io/v1
+kind: EntityType
+metadata:
+  key: customer_kyc
+  name: Customer KYC file
+  owner: compliance
+business_key:
+  template: "KYC-${country}-${seq:6}"
+fields:
+  - { name: full_name,   type: string, classification: pii, required: true }
+  - name: address
+    type: object
+    classification: pii
+    fields:
+      - { name: street, type: string }
+      - { name: city,   type: string }
+  - { name: country,     type: string, required: true, pattern: "^[A-Z]{2}$" }
+  - { name: risk_level,  type: enum, enum: [low, medium, high], classification: sensitive }
+  - { name: status,      type: string, enum: [active, closed] }
+  - { name: id_document, type: file, classification: pii }
+  - name: owners
+    type: list
+    items: { type: string }
+change:
+  defaults:
+    approvals: { min: 1, four_eyes: true }
+    sensitive_fields_need: 2
+  processes:
+    - key: kyc_address_change
+      fields: [address, country]
+    - key: kyc_risk_review
+      fields: [risk_level]
+      approvals: { min: 2, four_eyes: true }
+    - key: kyc_closure
+      fields: [status]
+retention: { years: 10, legal_hold: allowed }

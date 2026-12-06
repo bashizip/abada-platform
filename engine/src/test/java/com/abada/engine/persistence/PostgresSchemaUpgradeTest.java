@@ -21,7 +21,7 @@ class PostgresSchemaUpgradeTest {
             .withPassword("abada");
 
     @ParameterizedTest(name = "upgrades schema v{0} to latest")
-    @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43})
+    @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44})
     void upgradesEveryPreviouslyPublishedSchemaVersion(int sourceVersion) throws Exception {
         String schema = "upgrade_from_v" + sourceVersion;
         Flyway.configure()
@@ -38,7 +38,7 @@ class PostgresSchemaUpgradeTest {
                 .load();
         assertThat(latest.migrate().success).isTrue();
         assertThat(latest.validateWithResult().validationSuccessful).isTrue();
-        assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("44");
+        assertThat(latest.info().current().getVersion().getVersion()).isEqualTo("45");
         try (var connection = DriverManager.getConnection(
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
              var triggers = connection.prepareStatement("select count(*) from information_schema.triggers"
@@ -48,6 +48,18 @@ class PostgresSchemaUpgradeTest {
                 result.next();
                 // UPDATE and DELETE (one row each in information_schema); TRUNCATE is not listed there.
                 assertThat(result.getInt(1)).isEqualTo(2);
+            }
+        }
+        // V45: a project resource may be an Entity Type (ADR-004, B1); the earlier kinds stay valid.
+        try (var connection = DriverManager.getConnection(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+             var check = connection.prepareStatement("select pg_get_constraintdef(c.oid) from pg_constraint c"
+                     + " join pg_namespace n on n.oid = c.connamespace"
+                     + " where n.nspname = ? and c.conname = 'ck_project_resource_kind'")) {
+            check.setString(1, schema);
+            try (var result = check.executeQuery()) {
+                assertThat(result.next()).isTrue();
+                assertThat(result.getString(1)).contains("FORM", "RESOURCE", "TOOL_SERVER", "ENTITY_TYPE");
             }
         }
 

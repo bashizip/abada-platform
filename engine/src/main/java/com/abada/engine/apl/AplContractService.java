@@ -3,14 +3,19 @@ package com.abada.engine.apl;
 import com.abada.engine.bpmn.compatibility.BpmnValidationException;
 import com.abada.engine.bpmn.compatibility.BpmnValidationIssue;
 import com.abada.engine.bpmn.compatibility.ValidationSeverity;
+import com.abada.engine.entity.EntityTypeDocument;
+import com.abada.engine.entity.EntityTypeService;
 import com.abada.engine.expression.ExecutionPolicy;
 import com.abada.engine.parser.AplParser;
 import com.abada.engine.parser.AplSchema;
 import com.abada.engine.project.ProjectAccessService;
 import com.abada.engine.tools.ToolRegistryService;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -27,17 +32,29 @@ import org.springframework.stereotype.Service;
  */
 @Service
 public class AplContractService {
-    public record Validation(boolean valid, String processKey, List<BpmnValidationIssue> issues) {}
+    /** What a validated source declares: an APL process, or an Entity Type (ADR-004). */
+    public enum SourceKind { PROCESS, ENTITY_TYPE }
+
+    /** {@code processKey} for a process, {@code entityTypeKey} for an Entity Type. */
+    public record Validation(boolean valid, String processKey, List<BpmnValidationIssue> issues,
+            SourceKind kind, String entityTypeKey) {
+        public Validation(boolean valid, String processKey, List<BpmnValidationIssue> issues) {
+            this(valid, processKey, issues, SourceKind.PROCESS, null);
+        }
+    }
     public record ServedSchema(String json, String etag) {}
 
     private final AplParser parser;
     private final ObjectMapper objectMapper;
     private final ToolRegistryService toolRegistry;
     private final ProjectAccessService access;
+    private final EntityTypeService entityTypes;
+    private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory());
 
     public AplContractService(AplParser parser, ObjectMapper objectMapper, ToolRegistryService toolRegistry,
-            ProjectAccessService access) {
+            ProjectAccessService access, EntityTypeService entityTypes) {
         this.parser = parser;
+        this.entityTypes = entityTypes;
         this.objectMapper = objectMapper;
         this.toolRegistry = toolRegistry;
         this.access = access;
@@ -77,8 +94,27 @@ public class AplContractService {
      * resolved against its tool servers (deployment always does this).
      */
     public Validation validate(String source, String projectId) {
+        return validate(source, projectId, null);
+    }
+
+    /**
+     * Validates as deployment would. With a project, tool references are also
+     * resolved against its tool servers (deployment always does this).
+     *
+     * <p>A source declaring {@code kind: EntityType} is validated as an Entity
+     * Type instead (ADR-004, B1); with a project its key must also be free
+     * there, {@code resourceId} naming the resource being edited. APL
+     * documents never carry {@code kind}, so the dispatch is unambiguous.
+     */
+    public Validation validate(String source, String projectId, String resourceId) {
         byte[] bytes = source.getBytes(StandardCharsets.UTF_8);
         if (projectId != null && !projectId.isBlank()) access.requireVisible(projectId);
+        JsonNode entityType = entityTypeRoot(bytes);
+        if (entityType != null) {
+            var result = entityTypes.validate(entityType, projectId, resourceId);
+            return new Validation(result.valid(), null, result.issues(), SourceKind.ENTITY_TYPE,
+                    result.typeKey());
+        }
         try {
             var result = parser.parseDetailed(bytes);
             List<BpmnValidationIssue> issues = new ArrayList<>(result.report().issues());
@@ -94,6 +130,17 @@ public class AplContractService {
             List<BpmnValidationIssue> issues = new ArrayList<>(exception.getIssues());
             boolean valid = issues.stream().noneMatch(issue -> issue.severity() == ValidationSeverity.ERROR);
             return new Validation(valid, null, List.copyOf(issues));
+        }
+    }
+
+    /** The YAML tree when the source declares an Entity Type, else null (APL, or unreadable). */
+    private static JsonNode entityTypeRoot(byte[] bytes) {
+        if (bytes.length > EntityTypeDocument.MAX_BYTES) return null;
+        try {
+            JsonNode root = YAML.readTree(bytes);
+            return EntityTypeDocument.declaresEntityType(root) ? root : null;
+        } catch (IOException | RuntimeException exception) {
+            return null; // the APL parser reports unreadable sources
         }
     }
 

@@ -13,8 +13,11 @@ import java.util.UUID;
 @Entity
 @Table(name = "project_resources")
 public class ProjectResourceEntity {
-    /** TOOL_SERVER: an MCP server and its tool policies (tool-server-v1.schema.json). */
-    public enum Kind { FORM, RESOURCE, TOOL_SERVER }
+    /**
+     * TOOL_SERVER: an MCP server and its tool policies (tool-server-v1.schema.json).
+     * ENTITY_TYPE: a Business Entity type (entity-type-v1.schema.json, ADR-004).
+     */
+    public enum Kind { FORM, RESOURCE, TOOL_SERVER, ENTITY_TYPE }
 
     @Id
     private String id = UUID.randomUUID().toString();
