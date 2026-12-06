@@ -36,6 +36,8 @@ public class ParsedProcessDefinition implements Serializable {
     private Map<String, List<DelegationMeta>> delegations = Map.of();
     /** Agent node id to the human step that reviews its output (E14). */
     private Map<String, ReviewedByMeta> reviews = Map.of();
+    /** The {@code metadata.entity} block (ADR-004), or null for a process without one. */
+    private EntityBindingMeta entityBinding;
 
     /** A node's {@code evidence: { payloads, retention_days }}; null fields leave the project's setting. */
     public record EvidenceOverride(String payloads, Integer retentionDays) implements java.io.Serializable {}
@@ -119,6 +121,17 @@ public class ParsedProcessDefinition implements Serializable {
     public ParsedProcessDefinition withSensitiveVariables(Set<String> declared) {
         this.sensitiveVariables = Set.copyOf(declared);
         return this;
+    }
+
+    /** Declares the process's Business Entity binding (set once by the parser). */
+    public ParsedProcessDefinition withEntityBinding(EntityBindingMeta binding) {
+        this.entityBinding = binding;
+        return this;
+    }
+
+    /** The {@code metadata.entity} block, or null when the process declares none. */
+    public EntityBindingMeta getEntityBinding() {
+        return entityBinding;
     }
 
     public Set<String> getSensitiveVariables() {

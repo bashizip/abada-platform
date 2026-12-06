@@ -46,6 +46,48 @@
             "$ref": "#/$defs/variableDeclaration"
           },
           "description": "Declared instance variables (start payload and variables written by engine-task, script or human-input nodes). Enables unknown-identifier warnings."
+        },
+        "entity": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "mapping"
+          ],
+          "description": "Business Entity this process creates (ADR-004). The entity is sealed as version 1 when the instance completes; only mapped fields enter it.",
+          "properties": {
+            "type": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_-]{0,127}$",
+              "description": "Key of an Entity Type of the project."
+            },
+            "mode": {
+              "type": "string",
+              "enum": [
+                "create"
+              ],
+              "description": "create seals a new entity; read and change arrive with later versions."
+            },
+            "seal_on": {
+              "type": "string",
+              "enum": [
+                "end"
+              ],
+              "description": "When the entity is sealed: when the instance completes."
+            },
+            "mapping": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {
+                "pattern": "^[a-z][a-z0-9_]{0,63}$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "Entity field name to an expression over the instance variables, e.g. ${applicant.name}."
+            }
+          }
         }
       }
     },

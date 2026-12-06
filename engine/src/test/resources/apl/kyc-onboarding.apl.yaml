@@ -1,0 +1,28 @@
+version: abada.io/v1
+metadata:
+  key: kyc_onboarding
+  name: KYC onboarding
+  entity:
+    type: customer_kyc
+    mode: create
+    seal_on: end
+    mapping:
+      full_name: ${applicant.name}
+      address: ${applicant.address}
+      country: ${applicant.country}
+      risk_level: ${risk_level}
+      status: ${"active"}
+flow:
+  entry: start
+  nodes:
+    - id: start
+      type: webhook
+      next: review
+    - id: review
+      type: human-input
+      description: Check the applicant and set the risk level
+      assignees:
+        - kyc
+      next: done
+    - id: done
+      type: end

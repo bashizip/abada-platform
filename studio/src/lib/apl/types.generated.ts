@@ -146,6 +146,29 @@ export interface APLMetadata {
    * Declared instance variables (start payload and variables written by engine-task, script or human-input nodes). Enables unknown-identifier warnings.
    */
   variables?: VariableDeclaration[];
+  /**
+   * Business Entity this process creates (ADR-004). The entity is sealed as version 1 when the instance completes; only mapped fields enter it.
+   */
+  entity?: {
+    /**
+     * Key of an Entity Type of the project.
+     */
+    type: string;
+    /**
+     * create seals a new entity; read and change arrive with later versions.
+     */
+    mode?: 'create';
+    /**
+     * When the entity is sealed: when the instance completes.
+     */
+    seal_on?: 'end';
+    /**
+     * Entity field name to an expression over the instance variables, e.g. ${applicant.name}.
+     */
+    mapping: {
+      [k: string]: string;
+    };
+  };
 }
 /**
  * This interface was referenced by `APLDocument`'s JSON-Schema
