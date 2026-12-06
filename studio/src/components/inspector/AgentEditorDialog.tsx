@@ -61,7 +61,7 @@ export const AgentEditorDialog: React.FC<AgentEditorDialogProps> = ({
 
   const choose = (id: AgentSectionId) => {
     setTab(id);
-    body.current?.scrollTo({ top: 0 });
+    if (body.current) body.current.scrollTop = 0;
   };
 
   const apply = useCallback(() => {
