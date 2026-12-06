@@ -109,6 +109,33 @@ responses carry the same warnings: `compatibilityReport.issues` from
 deploy (omitted when empty). Codes and the warning policy are in
 [the APL specification §6.1](apl-specification.md#61-the-apl-contract-endpoints).
 
+## Deployment source (Git commit)
+
+`POST /api/v1/processes/deploy` accepts three optional form fields next to
+`file`: `sourceCommit` (a Git commit SHA, 7 to 64 hexadecimal characters,
+stored in lowercase), `sourceRef` (for example `refs/heads/main`, at most 255
+characters) and `sourceRepository` (the repository URL, at most 500
+characters). A ref or repository without `sourceCommit` is `400
+INVALID_REQUEST`, and so is a repository URL that carries credentials
+(`https://token@host/...`, `scheme://user:password@host/...`); an SSH user
+such as `git@host:org/repo.git` is accepted. Nothing is validated against a
+Git server: Abada records what the caller sends.
+
+The values are stored on the new definition version and returned as
+`source: { repository, ref, commit }` in the deployment response and in
+`GET /api/v1/projects/{projectId}/processes/{processKey}/versions`; the
+`process.deploy` admin audit event carries `sourceRepository`, `sourceRef`
+and `sourceCommit`. A deployment without these fields answers exactly as
+before (no `source` key). A deployment whose definition is unchanged returns
+the current version with the source recorded when that version was created:
+versions are immutable. With an `Idempotency-Key`, the source fields are part
+of the request fingerprint only when they are given.
+
+The CI recipe that uses these fields is the user guide page "Deploy from Git
+with CI"; its script is [`scripts/ci/abada-git-deploy.sh`](../../scripts/ci/abada-git-deploy.sh)
+and `.github/workflows/git-deploy-recipe.yml` runs it against a real engine on
+PostgreSQL.
+
 ## Task decisions
 
 A task whose definition declares outcomes (APL `outcomes`, BPMN
