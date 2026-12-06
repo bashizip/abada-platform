@@ -36,7 +36,9 @@ public class DefinitionVersionService {
 
     public record Version(int version, String deploymentId, String checksum, String schemaType, Instant createdAt,
             String deployedBy, Origin origin, Integer rollbackOf, Long proposalId, String comment,
-            long runningInstances, boolean current) {}
+            long runningInstances, boolean current,
+            @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+            DeploymentSource source) {}
 
     public record Diff(int from, int to, boolean identical, boolean tooLarge, String unified) {}
 
@@ -147,7 +149,14 @@ public class DefinitionVersionService {
                 definition.getRollbackOf(), proposal.map(row -> row.getId()).orElse(null),
                 definition.getDeployComment(),
                 instances.countByProcessDefinitionDeploymentIdAndStatusIn(definition.getDeploymentId(), RUNNING),
-                current);
+                current, sourceOf(definition));
+    }
+
+    /** The Git source recorded on a version (G2), or null when it was deployed without one. */
+    public static DeploymentSource sourceOf(ProcessDefinitionEntity definition) {
+        if (definition.getSourceCommit() == null) return null;
+        return new DeploymentSource(definition.getSourceRepository(), definition.getSourceRef(),
+                definition.getSourceCommit());
     }
 
     private ProcessDefinitionEntity require(String projectId, String processKey, int version) {
